@@ -1,5 +1,7 @@
 name: V6 Stage 8 Paper Alerts
 on:
+  schedule:
+    - cron: '2-59/5 * * * *'
   workflow_dispatch:
     inputs:
       send_alerts:
@@ -23,13 +25,13 @@ jobs:
       - run: npm install --no-save --package-lock=false web-push@3.6.7
       - run: node stage8.cjs
         env:
-          STAGE8_SEND: ${{ inputs.send_alerts }}
+          STAGE8_SEND: ${{ (github.event_name == 'schedule' || inputs.send_alerts) }}
           VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
           WEB_PUSH_SUBSCRIPTION: ${{ secrets.WEB_PUSH_SUBSCRIPTION }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-      - if: always() && inputs.send_alerts
+      - if: always() && (github.event_name == 'schedule' || inputs.send_alerts)
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
