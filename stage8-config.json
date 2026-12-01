@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "indicators": {
+    "WMA12": {
+      "enabled": true,
+      "chart": true,
+      "alert": true
+    },
+    "WMA144": {
+      "enabled": true,
+      "chart": true,
+      "alert": true
+    },
+    "EMA21": {
+      "enabled": true,
+      "chart": true,
+      "alert": true
+    },
+    "EMA50": {
+      "enabled": true,
+      "chart": true,
+      "alert": true
+    },
+    "EMA200": {
+      "enabled": true,
+      "chart": true,
+      "alert": true
+    },
+    "VWAP": {
+      "enabled": true,
+      "chart": true,
+      "alert": true
+    },
+    "AVWAP": {
+      "enabled": true,
+      "chart": false,
+      "alert": false
+    },
+    "CPR-D": {
+      "enabled": true,
+      "chart": false,
+      "alert": false
+    },
+    "CPR-W": {
+      "enabled": true,
+      "chart": false,
+      "alert": false
+    },
+    "CPR-M": {
+      "enabled": true,
+      "chart": false,
+      "alert": false
+    },
+    "CPR-Y": {
+      "enabled": true,
+      "chart": false,
+      "alert": false
+    },
+    "ORB5": {
+      "enabled": true,
+      "chart": false,
+      "alert": false
+    },
+    "ORB15": {
+      "enabled": true,
+      "chart": false,
+      "alert": false
+    },
+    "ORB60": {
+      "enabled": true,
+      "chart": false,
+      "alert": false
+    },
+    "ORB240": {
+      "enabled": true,
+      "chart": false,
+      "alert": false
+    },
+    "HLM": {
+      "enabled": true,
+      "chart": false,
+      "alert": false
+    },
+    "Donchian": {
+      "enabled": true,
+      "chart": false,
+      "alert": false
+    },
+    "Supertrend": {
+      "enabled": true,
+      "chart": false,
+      "alert": false
+    },
+    "RSI": {
+      "enabled": true,
+      "chart": false,
+      "alert": false
+    },
+    "DMI": {
+      "enabled": true,
+      "chart": false,
+      "alert": false
+    },
+    "Volume": {
+      "enabled": true,
+      "chart": false,
+      "alert": false
+    },
+    "CHOP": {
+      "enabled": true,
+      "chart": false,
+      "alert": false
+    },
+    "Profile": {
+      "enabled": true,
+      "chart": false,
+      "alert": false
+    },
+    "Swing": {
+      "enabled": true,
+      "chart": false,
+      "alert": false
+    }
+  },
+  "lines": {}
+}
