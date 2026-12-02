@@ -1,0 +1,24 @@
+{
+  "id": "./stage8-chart.html",
+  "name": "Sri Matsya V6 Stage 8",
+  "short_name": "V6 Stage 8",
+  "start_url": "./stage8-chart.html",
+  "scope": "./stage8-chart.html",
+  "display": "standalone",
+  "background_color": "#101827",
+  "theme_color": "#101827",
+  "icons": [
+    {
+      "src": "stage8-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "stage8-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
