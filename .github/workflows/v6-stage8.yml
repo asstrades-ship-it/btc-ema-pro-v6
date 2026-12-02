@@ -1,4 +1,4 @@
-name: V6 Stage 8 Paper Alerts
+name: V6 Stage 8 Live Monitor
 on:
   schedule:
     - cron: '2-59/5 * * * *'

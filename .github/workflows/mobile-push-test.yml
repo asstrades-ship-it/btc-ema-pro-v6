@@ -1,4 +1,4 @@
-name: BTC EMA PRO V6 Mobile Push Test
+name: V6 Stage 8 Mobile Push Test
 
 on:
   workflow_dispatch:
