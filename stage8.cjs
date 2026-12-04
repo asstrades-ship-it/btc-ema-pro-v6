@@ -70,15 +70,33 @@ function hclJobs(r,c,prefs=null){
 function processScan(db,r,c,prefs=null){if(!r.complete)return false;const old=db.markets[r.market]||{};if(old.time>=r.time)return false;const p=T.advance(old.pending,r,c);let pos=old.position||null,events=[];if(pos){const d=pos.side==='LONG'?1:-1;if(d*((d>0?c.low:c.high)-pos.stop)<=0){events.push('PAPER EXIT STOP');pos=null;}else{for(let i=0;i<3;i++)if(!pos.hit.includes(i)&&d*((d>0?c.high:c.low)-pos.targets[i].price)>=0){pos.hit.push(i);events.push('PAPER T'+(i+1));}if(pos.hit.includes(2))pos=null;else if(r.signal===(d>0?'SELL':'BUY')){events.push('PAPER EXIT REVERSE');pos=null;}}}else if(['FRESH_CANDIDATE','RECONFIRMED'].includes(p.status)&&r.plan?.targets.length===3){pos={side:r.side,entry:r.price,stop:r.plan.stop,targets:r.plan.targets,hit:[]};events.push('PAPER '+r.side+' '+p.status);}if(p.status==='PENDING'||p.status==='CANCELLED')events.push(p.status);const n=notification(old,r,pos,events);db.markets[r.market]={time:r.time,pending:p.state,position:pos,notice:n.state};for(const j of hclJobs(r,c,prefs)){if(!db.outbox.some(x=>x.id===j.id))db.outbox.push(j);}return true;}
 async function deliver(db,prefs=null){
  const wp=require('web-push'), now=Math.floor(Date.now()/1000);
+ // V6_COMBINED_V1: group only untouched jobs; preserve in-flight deliveries.
+ const groups=new Map(), keep=[];
  for(const j of db.outbox){
-  if(!/^(BTCUSD|ETHUSD):HCL:(?:(?:WMA12|WMA144|EMA50|EMA200)_(?:high|close|low)|EMA21_close|VWAP):(LONG|SHORT):\d+$/.test(j.id)){for(const ch of ['telegram','mobile'])if(!j[ch]){j.delivery ||= {};j.delivery[ch] ||= {};j.delivery[ch].terminal='FILTERED_LEGACY';}continue;}
+  const m=/^(BTCUSD|ETHUSD):HCL:([^:]+):(LONG|SHORT):(\d+)$/.exec(j.id);
+  if(!m||j.telegram||j.mobile||Object.keys(j.delivery||{}).length){keep.push(j);continue;}
+  if(prefs&&!prefs.lines[m[2]])continue;
+  const k=m[1]+':'+m[4];if(!groups.has(k))groups.set(k,[]);groups.get(k).push({j,m});
+ }
+ for(const rows of groups.values()){
+  const [,market,,,time]=rows[0].m;
+  const sides=new Set(rows.map(x=>x.m[3]));
+  const direction=sides.size!==1?'MIXED WATCH':sides.has('LONG')?'LONG WATCH':'SHORT WATCH';
+  const body=rows.map(({j,m})=>m[2]+' | '+m[3]+'\n'+j.body).join('\n\n');
+  keep.push({id:market+':COMBINED:'+time,title:'V6 | '+market+' | 5m | '+direction,body:body+'\nIndicator events only | ENTRY: WAIT',members:rows.map(x=>({line:x.m[2],body:x.j.body,side:x.m[3]})),telegram:false,mobile:false});
+ }
+ db.outbox=keep;save(db);
+ for(const j of db.outbox){
+  const combined=/^(BTCUSD|ETHUSD):COMBINED:\d+$/.test(j.id)&&Array.isArray(j.members);
+  if(!combined&&!/^(BTCUSD|ETHUSD):HCL:(?:(?:WMA12|WMA144|EMA50|EMA200)_(?:high|close|low)|EMA21_close|VWAP):(LONG|SHORT):\d+$/.test(j.id)){for(const ch of ['telegram','mobile'])if(!j[ch]){j.delivery ||= {};j.delivery[ch] ||= {};j.delivery[ch].terminal='FILTERED_LEGACY';}continue;}
   j.delivery ||= {};
   const created=Number(j.id.split(':').at(-1));
   for(const ch of ['telegram','mobile']){
    if(j[ch])continue;
    const d=j.delivery[ch] ||= {attempts:0};
    if(d.terminal)continue;
-   if(prefs&&(!prefs.lines[j.id.split(':')[2]]||!prefs[ch])){d.terminal='DISABLED';save(db);continue;}
+   if(prefs&&(!prefs[ch]||(combined?!j.members.some(x=>prefs.lines[x.line]):!prefs.lines[j.id.split(':')[2]]))){d.terminal='DISABLED';save(db);continue;}
+   if(combined&&prefs)(function(j,prefs){const active=j.members.filter(x=>prefs.lines[x.line]);const sides=new Set(active.map(x=>x.side));j.title='V6 | '+j.id.split(':')[0]+' | 5m | '+(sides.size===1?(sides.has('LONG')?'LONG WATCH':'SHORT WATCH'):'MIXED WATCH');j.body=active.map(x=>x.line+' | '+x.side+'\n'+x.body).join('\n\n')+'\nIndicator events only | ENTRY: WAIT';})(j,prefs);
    if(!Number.isFinite(created)||now-created>900){d.terminal='EXPIRED';save(db);continue;}
    if(d.attempts>=3){d.terminal='RETRY_LIMIT';save(db);continue;}
    if(d.nextAt>now)continue;
