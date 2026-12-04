@@ -98,7 +98,7 @@ async function deliver(db,prefs=null){
     else if(d.attempts>=3)d.terminal='RETRY_LIMIT';
     else d.nextAt=now+Math.max(300,Number(e.retryAfter)||0);
     console.error(j.id,ch,'FAILED',status?'HTTP '+status:'',d.terminal||'RETRY_PENDING');
-    process.exitCode=1;
+    if(ch!=='mobile' || ![404,410].includes(Number(status))) process.exitCode=1;
    }
    save(db);
   }
