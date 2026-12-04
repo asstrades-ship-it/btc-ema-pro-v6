@@ -1,5 +1,7 @@
 name: V6 Stage 8 Live Monitor
 on:
+  schedule:
+    - cron: '*/5 * * * *'
   workflow_dispatch:
     inputs:
       send_alerts:
@@ -27,18 +29,18 @@ jobs:
         run: git pull --ff-only origin "$GITHUB_REF_NAME"
       - run: node stage8.cjs
         env:
-          STAGE8_SEND: ${{ inputs.send_alerts }}
+          STAGE8_SEND: ${{ (github.event_name == 'schedule' || inputs.send_alerts) }}
           V6_SCANNER_TOKEN: ${{ secrets.V6_SCANNER_TOKEN }}
           VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
           WEB_PUSH_SUBSCRIPTION: ${{ secrets.WEB_PUSH_SUBSCRIPTION }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-      - if: always() && inputs.send_alerts
+      - if: always() && (github.event_name == 'schedule' || inputs.send_alerts)
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          for f in stage8-state.json stage8-BTCUSD.json stage8-ETHUSD.json; do
+          for f in stage8-state.json stage8-BTCUSD.json stage8-ETHUSD.json stage8-SOLUSD.json stage8-XRPUSD.json stage8-XAUTUSD.json stage8-SLVONUSD.json; do
             if [ -f "$f" ]; then git add "$f"; fi
           done
           if ! git diff --cached --quiet; then
