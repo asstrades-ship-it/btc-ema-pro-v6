@@ -1,0 +1,21 @@
+name: Recover VAPID Public Key
+
+on:
+  workflow_dispatch:
+
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Export public key only
+        env:
+          PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+        run: |
+          test -n "$PUBLIC_KEY"
+          printf '%s' "$PUBLIC_KEY" > VAPID-PUBLIC-KEY.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VAPID-PUBLIC-KEY
+          path: VAPID-PUBLIC-KEY.txt
+          retention-days: 1
