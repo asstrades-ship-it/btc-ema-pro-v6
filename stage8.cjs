@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'), E=require('./engine'), H=require('./stage31-history.cjs'), F=require('./stage54.cjs'), T=require('./stage53.cjs'), C=require('./stage62.cjs');
-const S=require('./stage1.cjs');
+const S=require('./stage1.cjs'), M=require('./mtf-live.cjs');
 const {integrate:integrateWma15}=require('./wma15-integration.cjs');
 const file='stage8-state.json';
 const allowed=['WMA12','WMA144','EMA21','EMA50','EMA200','VWAP'];
@@ -68,7 +68,7 @@ function hclJobs(r,c,prefs=null){
  jobs.push({id,title:'V6 | '+r.market+' | 5m | '+label,body:[e.line.replace('_',' ').toUpperCase()+' '+(e.side==='LONG'?'CROSSOVER':'CROSSUNDER'),'Close '+c.close.toFixed(2)+' | '+(e.line==='VWAP'?'VWAP':e.line.startsWith('EMA')?'EMA':'WMA')+' '+level.toFixed(2),new Date(r.time*1000).toLocaleString('en-GB',{timeZone:'Asia/Kolkata',hour12:true})+' IST',(e.line==='VWAP'||e.line==='EMA21_close'?'Indicator signal only | ':'Channel signal only | ')+r.signal].join('\n'),context:mtfAlertContext(r),telegram:false,mobile:false});}
  return jobs;
 }
-function processScan(db,r,c,prefs=null){if(!r.complete)return false;const old=db.markets[r.market]||{};if(old.time>=r.time)return false;const p=T.advance(old.pending,r,c);let pos=old.position||null,events=[];if(pos){const d=pos.side==='LONG'?1:-1;if(d*((d>0?c.low:c.high)-pos.stop)<=0){events.push('PAPER EXIT STOP');pos=null;}else{for(let i=0;i<3;i++)if(!pos.hit.includes(i)&&d*((d>0?c.high:c.low)-pos.targets[i].price)>=0){pos.hit.push(i);events.push('PAPER T'+(i+1));}if(pos.hit.includes(2))pos=null;else if(r.signal===(d>0?'SELL':'BUY')){events.push('PAPER EXIT REVERSE');pos=null;}}}else if(['FRESH_CANDIDATE','RECONFIRMED'].includes(p.status)&&r.plan?.targets.length===3){pos={side:r.side,entry:r.price,stop:r.plan.stop,targets:r.plan.targets,hit:[]};events.push('PAPER '+r.side+' '+p.status);}if(p.status==='PENDING'||p.status==='CANCELLED')events.push(p.status);const n=notification(old,r,pos,events);db.markets[r.market]={time:r.time,pending:p.state,position:pos,notice:n.state};for(const j of hclJobs(r,c,prefs)){if(!db.outbox.some(x=>x.id===j.id))db.outbox.push(j);}return true;}
+function processScan(db,r,c,prefs=null){if(!r.complete)return false;const old=db.markets[r.market]||{};if(old.time>=r.time)return false;const p=T.advance(old.pending,r,c);let pos=old.position||null,events=[];if(pos){const d=pos.side==='LONG'?1:-1;if(d*((d>0?c.low:c.high)-pos.stop)<=0){events.push('PAPER EXIT STOP');pos=null;}else{for(let i=0;i<3;i++)if(!pos.hit.includes(i)&&d*((d>0?c.high:c.low)-pos.targets[i].price)>=0){pos.hit.push(i);events.push('PAPER T'+(i+1));}if(pos.hit.includes(2))pos=null;else if(r.signal===(d>0?'SELL':'BUY')){events.push('PAPER EXIT REVERSE');pos=null;}}}else if(['FRESH_CANDIDATE','RECONFIRMED'].includes(p.status)&&r.plan?.targets.length===3){pos={side:r.side,entry:r.price,stop:r.plan.stop,targets:r.plan.targets,hit:[]};events.push('PAPER '+r.side+' '+p.status);}if(p.status==='PENDING'||p.status==='CANCELLED')events.push(p.status);const n=notification(old,r,pos,events);db.markets[r.market]={time:r.time,pending:p.state,position:pos,notice:n.state};for(const j of (r.liveMtfJobs??hclJobs(r,c,prefs))){if(!db.outbox.some(x=>x.id===j.id))db.outbox.push(j);}return true;}
 async function deliver(db,prefs=null){
  const wp=require('web-push'), now=Math.floor(Date.now()/1000);
  // V6_COMBINED_V1: group only untouched jobs; preserve in-flight deliveries.
@@ -76,7 +76,7 @@ async function deliver(db,prefs=null){
  for(const j of db.outbox){
   const m=/^(BTCUSD|ETHUSD):HCL:([^:]+):(LONG|SHORT):(\d+)$/.exec(j.id);
   if(!m||j.telegram||j.mobile||Object.keys(j.delivery||{}).length){keep.push(j);continue;}
-  if(prefs&&!prefs.lines[m[2]])continue;
+  if(!M.permitted(m[2],prefs))continue;
   const k=m[1]+':'+m[4];if(!groups.has(k))groups.set(k,[]);groups.get(k).push({j,m});
  }
  for(const rows of groups.values()){
@@ -84,20 +84,20 @@ async function deliver(db,prefs=null){
   const sides=new Set(rows.map(x=>x.m[3]));
   const direction=sides.size!==1?'MIXED WATCH':sides.has('LONG')?'LONG WATCH':'SHORT WATCH';
   const body=rows.map(({j,m})=>m[2]+' | '+m[3]+'\n'+j.body).join('\n\n');
-  keep.push({id:market+':COMBINED:'+time,title:'V6 | '+market+' | 5m | '+direction,body:body+'\nIndicator events only | ENTRY: WAIT',members:rows.map(x=>({line:x.m[2],body:x.j.body,side:x.m[3]})),context:rows[0].j.context,telegram:false,mobile:false});
+  keep.push({id:market+':COMBINED:'+time,title:'V6 | '+market+' | MTF | '+direction,body:body+'\nIndicator events only | ENTRY: WAIT',members:rows.map(x=>({line:x.m[2],body:x.j.body,side:x.m[3]})),context:rows[0].j.context,oneStatus:rows[0].j.oneStatus,telegram:false,mobile:false});
  }
  db.outbox=keep;save(db);
  for(const j of db.outbox){
   const combined=/^(BTCUSD|ETHUSD):COMBINED:\d+$/.test(j.id)&&Array.isArray(j.members);
-  const pure15=/^(BTCUSD|ETHUSD):WMA15:\d+$/.test(j.id);if(!pure15&&!combined&&!/^(BTCUSD|ETHUSD):HCL:(?:(?:WMA12|WMA144|EMA50|EMA200)_(?:high|close|low)|EMA21_close|VWAP):(LONG|SHORT):\d+$/.test(j.id)){for(const ch of ['telegram','mobile'])if(!j[ch]){j.delivery ||= {};j.delivery[ch] ||= {};j.delivery[ch].terminal='FILTERED_LEGACY';}continue;}
+  const pure15=/^(BTCUSD|ETHUSD):WMA15:\d+$/.test(j.id);if(!pure15&&!combined&&!/^(BTCUSD|ETHUSD):HCL:(?:1m~EMA200_TREND|(?:3m|5m|15m|30m|1h|2h|4h|6h|1d)~[A-Za-z0-9_/]+):(LONG|SHORT):\d+$/.test(j.id)&&!/^(BTCUSD|ETHUSD):HCL:(?:(?:WMA12|WMA144|EMA50|EMA200)_(?:high|close|low)|EMA21_close|VWAP):(LONG|SHORT):\d+$/.test(j.id)){for(const ch of ['telegram','mobile'])if(!j[ch]){j.delivery ||= {};j.delivery[ch] ||= {};j.delivery[ch].terminal='FILTERED_LEGACY';}continue;}
   j.delivery ||= {};
   const created=Number(j.id.split(':').at(-1));
   for(const ch of ['telegram','mobile']){
    if(j[ch])continue;
    const d=j.delivery[ch] ||= {attempts:0};
    if(d.terminal)continue;
-   if(!pure15&&prefs&&(!prefs[ch]||(combined?!j.members.some(x=>prefs.lines[x.line]):!prefs.lines[j.id.split(':')[2]]))){d.terminal='DISABLED';save(db);continue;}
-   if(combined&&prefs)(function(j,prefs){const active=j.members.filter(x=>prefs.lines[x.line]);const sides=new Set(active.map(x=>x.side));j.title='V6 | '+j.id.split(':')[0]+' | 5m | '+(sides.size===1?(sides.has('LONG')?'LONG WATCH':'SHORT WATCH'):'MIXED WATCH');j.body=active.map(x=>x.line+' | '+x.side+'\n'+x.body).join('\n\n')+'\nIndicator events only | ENTRY: WAIT';})(j,prefs);
+   if(!pure15&&prefs&&(!prefs[ch]||(combined?!j.members.some(x=>M.permitted(x.line,prefs)):!M.permitted(j.id.split(':')[2],prefs)))){d.terminal='DISABLED';save(db);continue;}
+   if(combined&&prefs)(function(j,prefs){const active=j.members.filter(x=>M.permitted(x.line,prefs));const sides=new Set(active.map(x=>x.side));j.title='V6 | '+j.id.split(':')[0]+' | MTF | '+(sides.size===1?(sides.has('LONG')?'LONG WATCH':'SHORT WATCH'):'MIXED WATCH');j.body=active.map(x=>x.line+' | '+x.side+'\n'+x.body).join('\n\n')+'\nIndicator events only | ENTRY: WAIT';})(j,prefs);
    if(!Number.isFinite(created)||now-created>900){d.terminal='EXPIRED';save(db);continue;}
    if(d.attempts>=3){d.terminal='RETRY_LIMIT';save(db);continue;}
    if(d.nextAt>now)continue;
@@ -108,7 +108,7 @@ async function deliver(db,prefs=null){
      const result=await r.json();if(!r.ok||!result.ok){const e=Error('Telegram delivery failed');e.statusCode=r.ok?result.error_code:r.status;e.retryAfter=result.parameters?.retry_after;throw e;}
     }else{
      wp.setVapidDetails('https://asstrades-ship-it.github.io/btc-ema-pro-v6/',process.env.VAPID_PUBLIC_KEY,process.env.VAPID_PRIVATE_KEY);
-     await wp.sendNotification(JSON.parse(process.env.WEB_PUSH_SUBSCRIPTION),JSON.stringify({title:j.title,body:j.body.slice(0,1500),url:'https://asstrades-ship-it.github.io/btc-ema-pro-v6/stage8-chart.html?v=847'}),{TTL:300,timeout:20000});
+     await wp.sendNotification(JSON.parse(process.env.WEB_PUSH_SUBSCRIPTION),JSON.stringify({title:j.title,body:((j.oneStatus?j.oneStatus+'\n':'')+j.body).slice(0,1500),url:'https://asstrades-ship-it.github.io/btc-ema-pro-v6/stage8-chart.html?v=847'}),{TTL:300,timeout:20000});
     }
     j[ch]=true;console.log(j.id,ch,'SUCCESS');
    }catch(e){
@@ -125,7 +125,7 @@ async function deliver(db,prefs=null){
  db.outbox=db.outbox.filter(j=>!['telegram','mobile'].every(ch=>j[ch]||j.delivery?.[ch]?.terminal));save(db);
 }
 async function loadLivePrefs(){const token=process.env.V6_SCANNER_TOKEN;if(!token)throw Error('Missing V6_SCANNER_TOKEN');const r=await fetch('https://sri-matsya-trades-v6.srimatsyatrades.workers.dev/v6/live-alerts',{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('Live settings unavailable: '+r.status);const x=await r.json();if(!x.lines||!Object.keys(hclLabels).every(k=>typeof x.lines[k]==='boolean')||typeof x.telegram!=='boolean'||typeof x.mobile!=='boolean')throw Error('Invalid live settings');return x;}
-async function main(){const live=process.env.STAGE8_SEND==='true',db=live&&fs.existsSync(file)?JSON.parse(fs.readFileSync(file)):{markets:{},outbox:[]};const prefs=live?await loadLivePrefs():null;for(const market of ['BTCUSD','ETHUSD']){try{const now=Math.floor(Date.now()/1000),data={};for(const tf of Object.keys(E.frames))data[tf]=tf==='1d'?await H.dailyHistory(market,now):await E.candles(market,tf);const cfg=settings(), full=F.defaults();for(const v of Object.values(full.indicators))v.chart=true;const snap=C.snapshot(data,now,market,'5m',full),r=snap.result;const alertScan=T.scan(data,now,market,cfg);const m=mtf(data,r.time,r.price,cfg);r.maLevels=m.levels;r.alerts=[...m.events,...filterAlerts(alertScan,cfg).filter(e=>!allowed.includes(e.key)||e.key==='VWAP')];snap.config=cfg;snap.charts=chartFrames(data,r.time);snap.advancedHistory=Object.fromEntries(Object.entries(data).map(([tf,rows])=>[tf,rows.filter(x=>x.time+E.frames[tf]<=r.time).slice(-(tf==='1d'?732:500))]));r.trendSummary=trendSummary(snap.charts,cfg,m.levels,r.price);try{const one=await E.candles(market,'1m');data['1m']=one;snap.advancedHistory['1m']=one.filter(x=>x.time+60<=r.time).slice(-500);}catch(e){console.warn(market,'1m history unavailable',e.message);}console.log(message(r));if(live){processScan(db,r,data['5m'].find(x=>x.time+300===r.time),prefs);try{integrateWma15(db,market,data['15m'],{time:r.time,data,levels:r.time%900===0?snap.lines:[]},now);}catch(e){console.warn(market,'WMA15 analysis failed',e.message);}save(db);fs.writeFileSync('stage8-'+market+'.json',JSON.stringify({...snap,paper:db.markets[market]}));}}catch(e){console.error(market,e.message);process.exitCode=1;}}if(live)await deliver(db,prefs);if(live){for(const market of ['SOLUSD','XRPUSD','XAUTUSD','SLVONUSD']){try{const now=Math.floor(Date.now()/1000),data={};for(const tf of [...Object.keys(E.frames),'1m']){try{data[tf]=tf==='1d'?await H.dailyHistory(market,now):await E.candles(market,tf);}catch(e){console.warn(market,tf,e.message);}}const last=data['5m']?.at(-1);if(!last)throw Error('Missing 5m candles');const time=last.time+300;const advancedHistory=Object.fromEntries(Object.entries(data).map(([tf,rows])=>[tf,rows.filter(x=>x.time+(tf==='1m'?60:E.frames[tf])<=time).slice(-(tf==='1d'?732:500))]));fs.writeFileSync('stage8-'+market+'.json',JSON.stringify({market,result:{time,price:last.close,signal:'WAIT'},advancedHistory}));console.log(market,'DATA ONLY SNAPSHOT SAVED');}catch(e){console.error(market,e.message);process.exitCode=1;}}}}
+async function main(){const live=process.env.STAGE8_SEND==='true',db=live&&fs.existsSync(file)?JSON.parse(fs.readFileSync(file)):{markets:{},outbox:[]};const prefs=live?await loadLivePrefs():null;for(const market of ['BTCUSD','ETHUSD']){try{const now=Math.floor(Date.now()/1000),data={};for(const tf of Object.keys(E.frames))data[tf]=tf==='1d'?await H.dailyHistory(market,now):await E.candles(market,tf);const cfg=settings(), full=F.defaults();for(const v of Object.values(full.indicators))v.chart=true;const snap=C.snapshot(data,now,market,'5m',full),r=snap.result;const alertScan=T.scan(data,now,market,cfg);const m=mtf(data,r.time,r.price,cfg);r.maLevels=m.levels;r.alerts=[...m.events,...filterAlerts(alertScan,cfg).filter(e=>!allowed.includes(e.key)||e.key==='VWAP')];snap.config=cfg;snap.charts=chartFrames(data,r.time);snap.advancedHistory=Object.fromEntries(Object.entries(data).map(([tf,rows])=>[tf,rows.filter(x=>x.time+E.frames[tf]<=r.time).slice(-(tf==='1d'?732:500))]));r.trendSummary=trendSummary(snap.charts,cfg,m.levels,r.price);try{const one=await E.candles(market,'1m');data['1m']=one;snap.advancedHistory['1m']=one.filter(x=>x.time+60<=r.time).slice(-500);}catch(e){console.warn(market,'1m history unavailable',e.message);}console.log(message(r));if(live){try{r.liveMtfJobs=M.jobs(db,r,data,cfg,prefs,on).map(j=>({...j,oneStatus:M.statusText(M.one(data,r.time)),context:mtfAlertContext(r)}));}catch(e){console.warn(market,'MTF analysis unavailable',e.message);}processScan(db,r,data['5m'].find(x=>x.time+300===r.time),prefs);try{integrateWma15(db,market,data['15m'],{time:r.time,data,levels:r.time%900===0?snap.lines:[]},now);}catch(e){console.warn(market,'WMA15 analysis failed',e.message);}save(db);fs.writeFileSync('stage8-'+market+'.json',JSON.stringify({...snap,paper:db.markets[market]}));}}catch(e){console.error(market,e.message);process.exitCode=1;}}if(live)await deliver(db,prefs);if(live){for(const market of ['SOLUSD','XRPUSD','XAUTUSD','SLVONUSD']){try{const now=Math.floor(Date.now()/1000),data={};for(const tf of [...Object.keys(E.frames),'1m']){try{data[tf]=tf==='1d'?await H.dailyHistory(market,now):await E.candles(market,tf);}catch(e){console.warn(market,tf,e.message);}}const last=data['5m']?.at(-1);if(!last)throw Error('Missing 5m candles');const time=last.time+300;const advancedHistory=Object.fromEntries(Object.entries(data).map(([tf,rows])=>[tf,rows.filter(x=>x.time+(tf==='1m'?60:E.frames[tf])<=time).slice(-(tf==='1d'?732:500))]));fs.writeFileSync('stage8-'+market+'.json',JSON.stringify({market,result:{time,price:last.close,signal:'WAIT'},advancedHistory}));console.log(market,'DATA ONLY SNAPSHOT SAVED');}catch(e){console.error(market,e.message);process.exitCode=1;}}}}
 if(require.main===module)main().catch(e=>{console.error(e.message);process.exitCode=1;});module.exports={hclJobs,notification,processScan,message,settings,filterAlerts,mtf,on,chartFrames,trendSummary,trendText};
 
 function telegramText(j){
@@ -133,7 +133,7 @@ function telegramText(j){
  const mark=s=>/SHORT|CROSSUNDER|BEARISH/.test(s)?'🔴 ': /LONG|CROSSOVER|BULLISH/.test(s)?'🔵 ': /WAIT|WATCH/.test(s)?'🟠 ':'';
  const title=String(j.title);let body=String(j.body);
  if(Array.isArray(j.members)&&j.members.length){const parsed=j.members.map(m=>{const a=String(m.body).split('\n');const x=/^Close (\S+) \| (?:EMA|WMA|VWAP) (\S+)$/.exec(a[1]||'');return x?{name:m.line.replace('_',' ').toUpperCase(),side:m.side,close:x[1],level:x[2],time:a[2]}:null;});if(parsed.every(Boolean)&&parsed.every(x=>x.close===parsed[0].close&&x.time===parsed[0].time)){body=[parsed[0].time,'Completed close: '+parsed[0].close,'','NEW CROSSOVERS: '+parsed.length,...parsed.map(x=>(x.side==='LONG'?'🔵 ':'🔴 ')+x.name+' '+(x.side==='LONG'?'ABOVE':'BELOW')+' '+x.level),'','ENTRY: WAIT — indicator events only'].join('\n');}}
- if(j.context){body+='\n\n'+j.context;}
+ if(j.oneStatus)body=j.oneStatus+'\n'+body; if(j.context){body+='\n\n'+j.context;}
  return '<b>'+mark(title)+esc(title)+'</b>\n'+body.slice(0,3400).split('\n').map(x=>esc(/^[🔵🔴🟠]/u.test(x)?x:mark(x)+x)).join('\n');
 }
 
