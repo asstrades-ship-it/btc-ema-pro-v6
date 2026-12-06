@@ -85,8 +85,10 @@ async function send(j,text,fetcher=fetch,persist=()=>{}){
   try{image=photo(j.chart);}catch(e){console.warn('Chart unavailable; text fallback');}
  }
  if(!pure&&mode==='both'&&j.chart&&j.chart.end===Number(j.id.split(':').at(-1))&&j.chart.market===j.id.split(':')[0]&&!j.alertPagePlan){const p=pageParts(j);j.alertPagePlan={stamp:p.stamp,offset:image||progress.photo?1:0,pages:p.parts.flatMap(t=>{const pages=[];let current='';for(const line of t.split('\n')){const chunks=Array.from(line);const rows=chunks.length>1700?Array.from({length:Math.ceil(chunks.length/1700)},(_,i)=>chunks.slice(i*1700,(i+1)*1700).join('')):[line];for(const row of rows){if(current&&Array.from(current+'\n'+row).length>1700){pages.push(current);current='';}current=current?current+'\n'+row:row;}}if(current||!pages.length)pages.push(current);return pages;})};persist();}
+ const reference=j.chart?.frames?.find(f=>f.tf==='5m')?.rows?.at(-1)?.close;
+ const marketHeader=j.id.split(':')[0]+' | COMBINED ALERT\n💰 5m COMPLETED PRICE: '+(Number.isFinite(reference)?reference.toFixed(2):'N/A')+' USD\n';
  if(image){
-  const f=new FormData();f.append('chat_id',chat);f.append('photo',new Blob([image.bytes],{type:image.type}),image.name);f.append('caption',((j.alertPagePlan?'PAGE 1/'+(j.alertPagePlan.pages.length+1)+'\n':'')+'ENTRY: WAIT\n'+j.title+'\nID: '+j.id+(mode==='caption'?'\n'+j.body:'')).slice(0,950));
+  const f=new FormData();f.append('chat_id',chat);f.append('photo',new Blob([image.bytes],{type:image.type}),image.name);f.append('caption',((j.alertPagePlan?'PAGE 1/'+(j.alertPagePlan.pages.length+1)+'\n':'') +marketHeader+new Date(j.chart.end*1000).toLocaleString('en-GB',{timeZone:'Asia/Kolkata'})+' IST\n🟠 ENTRY: WAIT\n'+j.title+'\nID: '+j.id+(mode==='caption'?'\n'+j.body:'')).slice(0,950));
   const response=await fetcher(base+'/sendPhoto',{method:'POST',body:f,signal:AbortSignal.timeout(20000)});
   const result=await response.json();
   if(response.ok&&result.ok){progress.photo=true;persist();}else{
@@ -103,7 +105,7 @@ async function send(j,text,fetcher=fetch,persist=()=>{}){
  for(let i=0;i<plan.pages.length;i++){
  const key='page'+i;if(progress[key])continue;
  const page=plan.pages[i];
- const response=await fetcher(base+'/sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:chat,text:'PAGE '+(i+1+plan.offset)+'/'+(plan.pages.length+plan.offset)+'\n'+header+plan.stamp+'\n'+page}),signal:AbortSignal.timeout(20000)});
+ const response=await fetcher(base+'/sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:chat,text:'PAGE '+(i+1+plan.offset)+'/'+(plan.pages.length+plan.offset)+'\n'+marketHeader+header+plan.stamp+'\n'+page}),signal:AbortSignal.timeout(20000)});
  const result=await response.json();if(!response.ok||!result.ok){const e=Error('Telegram delivery failed');e.statusCode=response.ok?result.error_code:response.status;e.retryAfter=result.parameters?.retry_after;throw e;}progress[key]=true;progress['part'+i]=true;persist();
  }
  }else{
