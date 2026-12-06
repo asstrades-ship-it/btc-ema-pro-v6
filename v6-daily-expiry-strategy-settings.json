@@ -1,0 +1,74 @@
+{
+  "researchOnly": true,
+  "autoOrders": false,
+  "checkpointsIST": [
+    "09:30",
+    "13:30"
+  ],
+  "expiry": "same-day verified active contract",
+  "forecastSource": "v6-expiry-forecast-settings.json",
+  "inputs": [
+    "forecast zone",
+    "4H ORB",
+    "24H OHLC",
+    "MTF trend",
+    "OI",
+    "PCR",
+    "IV",
+    "bid ask",
+    "remaining time",
+    "contract multiplier",
+    "fees",
+    "capital",
+    "margin"
+  ],
+  "candidates": {
+    "strongBullish": [
+      "bull call spread"
+    ],
+    "moderateBullish": [
+      "bull put spread"
+    ],
+    "strongBearish": [
+      "bear put spread"
+    ],
+    "moderateBearish": [
+      "bear call spread"
+    ],
+    "range": [
+      "iron condor",
+      "iron butterfly"
+    ],
+    "volatilityExpansion": [
+      "long straddle",
+      "long strangle"
+    ],
+    "conflicting": [
+      "WAIT"
+    ]
+  },
+  "filters": {
+    "definedRiskOnly": true,
+    "requireFreshQuotes": true,
+    "requireVerifiedSettlement": true,
+    "requireCapitalAndMarginCheck": true,
+    "netRRResearch": [
+      3,
+      5
+    ],
+    "allowWait": true
+  },
+  "saveIndependentCheckpointIdeas": true,
+  "paperTestMultiple": true,
+  "compareAtSettlement": true,
+  "backtestDays": 90,
+  "missingHistory": "REPORT_COVERAGE",
+  "outputs": [
+    "chart",
+    "indicator test",
+    "strategy manager",
+    "option builder",
+    "telegram",
+    "mobile push"
+  ]
+}
