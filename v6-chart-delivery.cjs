@@ -10,7 +10,7 @@ function capture(data,r){
 }
 function png(chart){
  const svg=R.svg(chart.frames,chart.market,chart.end,chart.levels);
- const p=spawnSync('convert',['-background','white','svg:-','png:-'],{input:svg,maxBuffer:16*1024*1024,timeout:15000});
+ const p=spawnSync('rsvg-convert',['--format=png'],{input:svg,maxBuffer:16*1024*1024,timeout:15000});
  if(p.error||p.status!==0||!p.stdout||p.stdout.subarray(0,8).toString('hex')!=='89504e470d0a1a0a')throw Error('PNG conversion unavailable');
  if(p.stdout.length>10*1024*1024)throw Error('PNG too large');
  return p.stdout;
