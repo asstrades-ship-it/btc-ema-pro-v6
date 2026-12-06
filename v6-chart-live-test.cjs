@@ -4,7 +4,7 @@ const E=require('./engine'),D=require('./v6-chart-delivery.cjs'),R=require('./v6
  const end=Math.floor((Date.now()/1000-5)/300)*300,data={};
  for(const tf of Object.keys(R.steps))data[tf]=await E.candles('BTCUSD',tf);
  const S=require('./stage1.cjs');const levels=[];
- for(const tf of ['3m','2h','4h','6h','1d'])data[tf]=await E.candles('BTCUSD',tf);
+ for(const tf of ['3m','2h','4h','6h','1d'])data[tf]=tf==='1d'?await require('./stage31-history.cjs').dailyHistory('BTCUSD',Math.floor(Date.now()/1000)):await E.candles('BTCUSD',tf);
  for(const [tf,rows] of Object.entries(data)){const step=tf==='1m'?60:E.frames[tf];const closed=rows.filter(x=>x.time+step<=end);const series=S.series(closed);for(const [line,a] of Object.entries(series)){const value=a.at(-1);if(Number.isFinite(value))levels.push({tf,line,value});}}
  const chart=D.capture(data,{market:'BTCUSD',time:end,maLevels:levels});
  const id='BTCUSD:COMBINED:'+end;
