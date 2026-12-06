@@ -34,3 +34,5 @@ jobs:
 # Verify numbered pages and corrected one-minute indicator metrics
 
 # Trigger optimized chart size comparison and Telegram delivery
+
+# Test mobile JPEG compression profile
