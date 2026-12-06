@@ -8,8 +8,10 @@ function capture(data,r){
  if(!Array.isArray(tfs)||!tfs.length||new Set(tfs).size!==tfs.length||tfs.some(t=>!Object.hasOwn(R.steps,t)))throw Error('Invalid chart selection');
  const levels=[...(r.maLevels||[])];
  // Reuse existing frozen CPR, ORB and completed session levels; never authorize entries.
- try{const a=require('./stage4.cjs').scan(data,r.time+5);const c=require('./stage3.cjs').levels(data['1d'],r.time-300);
+ try{const c=require('./stage3.cjs').levels(data['1d'],r.time-300);
  for(const l of c.levels)levels.push({tf:l.tf,line:l.name,value:l.price,color:l.color,style:l.style});
+ }catch(e){console.warn('CPR unavailable:',e.message);}
+ try{const a=require('./stage4.cjs').scan(data,r.time+5);
  for(const z of a.zones.filter(z=>/^(ORB|HLM)/.test(z.label)))levels.push({tf:z.label.startsWith('ORB')?'ORB':'4H',line:z.label,value:z.low});
  }catch(e){console.warn('Additional chart levels unavailable:',e.message);}
  const four=(data['4h']||[]).filter(x=>x.time+14400<=r.time).at(-1);
@@ -26,7 +28,7 @@ function capture(data,r){
  if(rows.length<249||rows.at(-1).time+step!==Math.floor(r.time/step)*step||rows.some((x,i)=>i&&x.time-rows[i-1].time!==step))continue;
  try{const a=E.analyze(rows,tf,0),m=S.series(rows),v=k=>m[k]?.at(-1);
  const w=v('WMA12_close')-v('WMA144_close'),e=v('EMA50_close')-v('EMA200_close');
- const d=tf==='1m'?null:A.indicators(rows,step);
+ const d=A.indicators(rows,step);
  metrics.push({tf,trend:w>0&&e>0?'BULLISH':w<0&&e<0?'BEARISH':'MIXED',rsi:a.rsi,adx:a.adx,plusDI:d?.plusDI,minusDI:d?.minusDI,volumeRatio:a.volumeMA>0?a.volume/a.volumeMA:null});
  }catch(e){console.warn('Chart metrics unavailable',tf,e.message);}
  }
