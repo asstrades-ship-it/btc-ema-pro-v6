@@ -1,0 +1,18 @@
+'use strict';
+const assert=require('node:assert/strict'),O=require('./v6-option-intelligence.cjs');
+const leg=(side,strike,oi,volume=10)=>({symbol:side+'-BTC-'+strike+'-071226',oi,volume,mark_price:20});
+const rows=[leg('C',100,10),leg('P',100,20),leg('C',110,30),leg('P',90,40)];
+const a=O.summarize(rows,'BTC','071226',100);
+assert.equal(a.pcr,1.5);assert.equal(a.volumePCR,1);assert.equal(a.atmPCR,2);assert.equal(a.atmStraddle,40);assert.equal(a.maxPain,100);assert.equal(a.resistance[0].strike,110);assert.equal(a.support[0].strike,90);
+assert.throws(()=>O.summarize([rows[0]],'BTC','071226',100));
+assert.throws(()=>O.summarize([...rows,rows[0]],'BTC','071226',100));
+assert.throws(()=>O.summarize(rows,'BTC','081226',100));
+const p={...a,time:100,price:100,futuresOI:100},c={...a,time:400,price:110,futuresOI:120};
+assert.equal(O.compare(c,p).buildup,'LONG_BUILDUP');
+assert.equal(O.compare({...c,price:90},p).buildup,'SHORT_BUILDUP');
+assert.equal(O.compare({...c,futuresOI:90},p).buildup,'SHORT_COVERING');
+assert.equal(O.compare({...c,price:90,futuresOI:90},p).buildup,'LONG_UNWINDING');
+assert.equal(O.compare({...c,expiry:'081226'},p).status,'WAIT_BASELINE');
+assert.equal(O.compare({...c,legs:c.legs.slice(1)},p).status,'WAIT_CHAIN_CHANGED');
+assert.equal(O.compare(c,p).entryAuthorized,false);
+console.log('Option synthetic assertions PASS');
