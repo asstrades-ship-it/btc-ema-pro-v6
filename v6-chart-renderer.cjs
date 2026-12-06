@@ -1,0 +1,31 @@
+'use strict';
+const S=require('./stage1.cjs');
+const steps={'1m':60,'5m':300,'15m':900,'30m':1800,'1h':3600};
+const colors={WMA12:'#000000',WMA144:'#00bfcf',EMA21:'#00ff00',EMA50:'#008000',EMA200:'#ff00ff',VWAP:'#6a6aff'};
+function frame(rows,tf,end){
+ const step=steps[tf];if(!step)throw Error('Unsupported timeframe');
+ const r=rows.filter(x=>x.time+step<=end);
+ if(r.length<249||r.some((x,i)=>!['time','open','high','low','close','volume'].every(k=>Number.isFinite(x[k]))||(i&&x.time-r[i-1].time!==step))||r.at(-1).time+step!==Math.floor(end/step)*step)throw Error('Missing or stale '+tf+' candles');
+ const s=S.series(r);let day=-1,pv=0,v=0;
+ s.VWAP=r.map(x=>{const d=Math.floor(x.time/86400);if(d!==day){day=d;pv=v=0;}pv+=(x.high+x.low+x.close)/3*x.volume;v+=x.volume;return v>0?pv/v:null;});
+ return {rows:r.slice(-50),series:Object.fromEntries(Object.entries(s).map(([k,a])=>[k,a.slice(-50)]))};
+}
+function svg(frames,market,end,levels=[]){
+ const esc=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+ const out=['<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="'+(80+frames.length*310)+'" viewBox="0 0 1200 '+(80+frames.length*310)+'"><rect width="100%" height="100%" fill="white"/>'];
+ const label=(x,y,t,c='#111827',size=18)=>out.push('<text x="'+x+'" y="'+y+'" fill="'+c+'" font-family="sans-serif" font-size="'+size+'">'+esc(t)+'</text>');
+ label(20,30,'ENTRY: WAIT | '+market+' | Indicator events only', '#111827',26);
+ label(20,58,new Date(end*1000).toLocaleString('en-GB',{timeZone:'Asia/Kolkata'})+' IST | Completed candles');
+ frames.forEach(({tf,rows,series},i)=>{
+ const top=80+i*310, vals=[...rows.flatMap(r=>[r.high,r.low]),...Object.values(series).flat().filter(Number.isFinite)];
+ const lo=Math.min(...vals),hi=Math.max(...vals),pad=(hi-lo||1)*.06;
+ const y=v=>top+35+220*(hi+pad-v)/(hi-lo+2*pad),x=j=>30+j*18;
+ label(20,top+24,tf+' | Close '+rows.at(-1).close.toFixed(2),'#111827',22);
+ for(let j=0;j<5;j++){const p=lo+(hi-lo)*j/4;out.push('<path d="M20 '+y(p)+' H930" stroke="#e5e7eb"/>');label(950,y(p)+5,p.toFixed(2));}
+ rows.forEach((r,j)=>{const c=r.close>=r.open?'#0000ff':'#ff0000';out.push('<path d="M'+x(j)+' '+y(r.high)+' V'+y(r.low)+'" stroke="'+c+'"/><rect x="'+(x(j)-5)+'" y="'+Math.min(y(r.open),y(r.close))+'" width="10" height="'+Math.max(1,Math.abs(y(r.open)-y(r.close)))+'" fill="'+c+'"/>');});
+ for(const [k,a] of Object.entries(series)){let d='',prev=false; a.forEach((v,j)=>{if(!Number.isFinite(v)){prev=false;return;}d+=(prev?'L':'M')+x(j)+' '+y(v)+' ';prev=true;});out.push('<path d="'+d+'" fill="none" stroke="'+(colors[k.split('_')[0]]||'#555')+'" stroke-width="1.5"/>');}
+ const p=rows.at(-1).close;for(const [side,arr] of [['R',levels.filter(l=>l.value>p).sort((a,b)=>a.value-b.value)],['S',levels.filter(l=>l.value<p).sort((a,b)=>b.value-a.value)]])arr.slice(0,5).forEach((l,j)=>{const c=side==='R'?'#dc2626':'#15803d';if(l.value>=lo-pad&&l.value<=hi+pad)out.push('<path d="M20 '+y(l.value)+' H930" stroke="'+c+'" stroke-dasharray="5 4"/>');label(1020,top+40+(side==='R'?j:j+5)*22,side+(j+1)+' '+l.value.toFixed(2),c,14);});
+ label(20,top+285,new Date(rows[0].time*1000).toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata'})+' — '+new Date((rows.at(-1).time+steps[tf])*1000).toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata'})+' IST', '#555',16);
+ });return out.join('')+'</svg>';
+}
+module.exports={frame,svg,steps};
