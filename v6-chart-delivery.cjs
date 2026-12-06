@@ -56,6 +56,15 @@ function png(chart){
  if(p.stdout.length>10*1024*1024)throw Error('PNG too large');
  return p.stdout;
 }
+function pageParts(j){
+ const events=[j.title,j.oneStatus||'',j.body||''].join('\n').split('\n').map(x=>/↓|\bSHORT\b|\bBEARISH\b/.test(x)?'🔴 '+x:/↑|\bLONG\b|\bBULLISH\b/.test(x)?'🔵 '+x:/WAIT|MIXED/.test(x)?'🟠 '+x:x).join('\n').replace(/_high/g,' H').replace(/_close/g,' C').replace(/_low/g,' L').replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g,x=>new Date(x).toLocaleString('en-GB',{timeZone:'Asia/Kolkata'})+' IST');
+ const raw=details(j.chart,events);
+ const sections=raw.split(/\n\n(?=[②③④])/);
+ const parts=[(sections[0]||'').replace(/&amp;/g,'&'),(sections[1]||'').replace(/&amp;/g,'&')+'\n\n'+(sections[2]||''),sections[3]||''];
+ const stamp=new Date(j.chart.end*1000).toLocaleString('en-GB',{timeZone:'Asia/Kolkata'})+' IST';
+ for(const section of j.extraAlertSections||[]){if(section.enabled!==false&&typeof section.title==='string'&&typeof section.text==='string'&&section.text.trim())parts.push(section.title+'\n'+section.text);}
+ return {stamp,parts};
+}
 async function send(j,text,fetcher=fetch,persist=()=>{}){
  const token=process.env.TELEGRAM_BOT_TOKEN,chat=process.env.TELEGRAM_CHAT_ID;
  const base='https://api.telegram.org/bot'+token;
@@ -67,33 +76,27 @@ async function send(j,text,fetcher=fetch,persist=()=>{}){
  if(mode!=='text'&&!progress.photo&&!progress.fallback&&j.chart&&j.chart.market===j.id.split(':')[0]&&j.chart.end===Number(j.id.split(':').at(-1))&&!j.id.includes(':WMA15:')){
   try{image=png(j.chart);}catch(e){console.warn('Chart unavailable; text fallback');}
  }
+ if(!pure&&mode==='both'&&j.chart&&j.chart.end===Number(j.id.split(':').at(-1))&&j.chart.market===j.id.split(':')[0]&&!j.alertPagePlan){const p=pageParts(j);j.alertPagePlan={stamp:p.stamp,offset:image||progress.photo?1:0,pages:p.parts.flatMap(t=>{const a=Array.from(t);return Array.from({length:Math.max(1,Math.ceil(a.length/1700))},(_,i)=>a.slice(i*1700,(i+1)*1700).join(''));})};persist();}
  if(image){
-  const f=new FormData();f.append('chat_id',chat);f.append('photo',new Blob([image],{type:'image/png'}),'v6-chart.png');f.append('caption',('ENTRY: WAIT\n'+j.title+'\nID: '+j.id+(mode==='caption'?'\n'+j.body:'')).slice(0,950));
+  const f=new FormData();f.append('chat_id',chat);f.append('photo',new Blob([image],{type:'image/png'}),'v6-chart.png');f.append('caption',((j.alertPagePlan?'PAGE 1/'+(j.alertPagePlan.pages.length+1)+'\n':'')+'ENTRY: WAIT\n'+j.title+'\nID: '+j.id+(mode==='caption'?'\n'+j.body:'')).slice(0,950));
   const response=await fetcher(base+'/sendPhoto',{method:'POST',body:f,signal:AbortSignal.timeout(20000)});
   const result=await response.json();
   if(response.ok&&result.ok){progress.photo=true;persist();}else{
   const status=response.ok?result.error_code:response.status;
   if(![400,413].includes(status)){const e=Error('Telegram photo delivery failed');e.statusCode=status;e.retryAfter=result.parameters?.retry_after;throw e;}
- progress.fallback=true;persist();}
+ progress.fallback=true;if(j.alertPagePlan)j.alertPagePlan.offset=0;persist();}
  }
  if(progress.photo&&(mode==='caption'||mode==='chart'))return;
  if(progress.text)return;
  const header='🟠 ENTRY: WAIT\nID: '+j.id+'\n';
  const validChart=!pure&&j.chart&&j.chart.end===Number(j.id.split(':').at(-1))&&j.chart.market===j.id.split(':')[0];
  if(validChart&&mode==='both'){
- const events=[j.title,j.oneStatus||'',j.body||''].join('\n').split('\n').map(x=>/↓|\bSHORT\b|\bBEARISH\b/.test(x)?'🔴 '+x:/↑|\bLONG\b|\bBULLISH\b/.test(x)?'🔵 '+x:/WAIT|MIXED/.test(x)?'🟠 '+x:x).join('\n').replace(/_high/g,' H').replace(/_close/g,' C').replace(/_low/g,' L').replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g,x=>new Date(x).toLocaleString('en-GB',{timeZone:'Asia/Kolkata'})+' IST');
- const raw=details(j.chart,events);
- const sections=raw.split(/\n\n(?=[②③④])/);
- const parts=[(sections[0]||'').replace(/&amp;/g,'&'),(sections[1]||'').replace(/&amp;/g,'&')+'\n\n'+(sections[2]||''),sections[3]||''];
- const stamp=new Date(j.chart.end*1000).toLocaleString('en-GB',{timeZone:'Asia/Kolkata'})+' IST';
- for(let i=0;i<parts.length;i++){
- const key='part'+i;if(progress[key])continue;
- const body=header+stamp+'\n'+parts[i];
- const chunks=body.length<=3900?[body]:Array.from({length:Math.ceil(parts[i].length/3500)},(_,k)=>header+stamp+'\n'+parts[i].slice(k*3500,(k+1)*3500));
- for(let k=0;k<chunks.length;k++){const ck=key+'_'+k;if(progress[ck])continue;
- const response=await fetcher(base+'/sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:chat,text:chunks[k]}),signal:AbortSignal.timeout(20000)});
- const result=await response.json();if(!response.ok||!result.ok){const e=Error('Telegram delivery failed');e.statusCode=response.ok?result.error_code:response.status;e.retryAfter=result.parameters?.retry_after;throw e;}progress[ck]=true;persist();}
- progress[key]=true;persist();
+ const plan=j.alertPagePlan;
+ for(let i=0;i<plan.pages.length;i++){
+ const key='page'+i;if(progress[key])continue;
+ const page=plan.pages[i];
+ const response=await fetcher(base+'/sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:chat,text:'PAGE '+(i+1+plan.offset)+'/'+(plan.pages.length+plan.offset)+'\n'+header+plan.stamp+'\n'+page}),signal:AbortSignal.timeout(20000)});
+ const result=await response.json();if(!response.ok||!result.ok){const e=Error('Telegram delivery failed');e.statusCode=response.ok?result.error_code:response.status;e.retryAfter=result.parameters?.retry_after;throw e;}progress[key]=true;progress['part'+i]=true;persist();
  }
  }else{
  const response=await fetcher(base+'/sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:chat,text:pure?text:('<b>ENTRY: WAIT</b>\nID: '+j.id+'\n'+text),parse_mode:'HTML'}),signal:AbortSignal.timeout(20000)});
