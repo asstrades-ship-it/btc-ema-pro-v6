@@ -24,6 +24,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
+      - run: sudo apt-get update && sudo apt-get install -y imagemagick librsvg2-bin fonts-dejavu-core
       - run: npm install --no-save --package-lock=false web-push@3.6.7
       - name: Refresh latest state before scan
         run: git pull --ff-only origin "$GITHUB_REF_NAME"
