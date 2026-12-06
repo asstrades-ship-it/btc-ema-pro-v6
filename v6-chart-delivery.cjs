@@ -38,11 +38,11 @@ function details(chart,events=''){
  const p=(chart.frames.find(f=>f.tf==='5m')||chart.frames[0]).rows.at(-1).close;
  const fmt=l=>l.tf+' '+l.line.replace(/_high$/,' H').replace(/_close$/,' C').replace(/_low$/,' L')+' '+l.value.toFixed(2);
  const ranked=(side)=>chart.levels.filter(l=>side==='R'?l.value>p:l.value<p).sort((a,b)=>side==='R'?a.value-b.value:b.value-a.value).slice(0,5).map((l,i)=>(side==='R'?'🔴 ':'🔵 ')+side+(i+1)+' '+fmt(l));
- const out=['Completed reference: '+p.toFixed(2),new Date(chart.end*1000).toLocaleString('en-GB',{timeZone:'Asia/Kolkata'})+' IST','','① MTF MA CROSSOVER ALERT',events||'No event details supplied','','② MTF SUPPORT & RESISTANCE','🔴 RESISTANCE',...ranked('R'),'🔵 SUPPORT',...ranked('S'),'','③ ADDITIONAL LEVELS'];
+ const out=['Completed reference: '+p.toFixed(2),new Date(chart.end*1000).toLocaleString('en-GB',{timeZone:'Asia/Kolkata'})+' IST','','① MTF MA CROSSOVER ALERT',events||'No event details supplied','MTF MA alignment: '+(chart.metrics||[]).map(m=>(m.trend==='BULLISH'?'🔵':m.trend==='BEARISH'?'🔴':'🟠')+' '+m.tf).join(' | '),'','② MTF SUPPORT & RESISTANCE','🔴 RESISTANCE',...ranked('R'),'🔵 SUPPORT',...ranked('S'),'','③ ADDITIONAL LEVELS'];
  for(const tf of ['CPR-D','CPR-W','CPR-M','CPR-Y','ORB','4H']){
  const a=chart.levels.filter(l=>l.tf===tf);
  const selected=tf.startsWith('CPR')?a.filter(l=>['P','BC','TC','PP'].includes(l.line)):tf==='4H'?a.filter(l=>/^(Previous|Current) /.test(l.line)):a;
- out.push(tf+': '+(selected.length?selected.map(l=>l.line+' '+l.value.toFixed(2)).join(' | '):'Unavailable'));
+ out.push(tf+': '+(selected.length?selected.map(l=>l.line+' '+l.value.toFixed(2)).join(tf==='ORB'||tf==='4H'?'\n':' | '):'Unavailable'));
  }
  const n=x=>Number.isFinite(x)?x.toFixed(1):'N/A';
  out.push('','④ MTF TREND / RSI / ADX / DMI / VOL');
@@ -84,7 +84,7 @@ async function send(j,text,fetcher=fetch,persist=()=>{}){
  const events=[j.title,j.oneStatus||'',j.body||''].join('\n').split('\n').map(x=>/↓|\bSHORT\b|\bBEARISH\b/.test(x)?'🔴 '+x:/↑|\bLONG\b|\bBULLISH\b/.test(x)?'🔵 '+x:/WAIT|MIXED/.test(x)?'🟠 '+x:x).join('\n').replace(/_high/g,' H').replace(/_close/g,' C').replace(/_low/g,' L').replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g,x=>new Date(x).toLocaleString('en-GB',{timeZone:'Asia/Kolkata'})+' IST');
  const raw=details(j.chart,events);
  const sections=raw.split(/\n\n(?=[②③④])/);
- const parts=[sections[0]||'',(sections[1]||'')+'\n\n'+(sections[2]||''),sections[3]||''];
+ const parts=[(sections[0]||'').replace(/&amp;/g,'&'),(sections[1]||'').replace(/&amp;/g,'&')+'\n\n'+(sections[2]||''),sections[3]||''];
  const stamp=new Date(j.chart.end*1000).toLocaleString('en-GB',{timeZone:'Asia/Kolkata'})+' IST';
  for(let i=0;i<parts.length;i++){
  const key='part'+i;if(progress[key])continue;
