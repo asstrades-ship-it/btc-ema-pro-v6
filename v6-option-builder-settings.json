@@ -1,0 +1,52 @@
+{
+  "researchOnly": true,
+  "autoOrders": false,
+  "markets": [
+    "BTCUSD",
+    "ETHUSD"
+  ],
+  "multiExpiry": true,
+  "customLegs": {
+    "types": [
+      "perpetual",
+      "call",
+      "put"
+    ],
+    "sides": [
+      "buy",
+      "sell"
+    ],
+    "independentExpiry": true,
+    "independentQuantity": true,
+    "independentStrike": true,
+    "independentEntryPrice": true
+  },
+  "expiryOffsets": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "weekly": true,
+  "monthly": true,
+  "analysis": {
+    "expiryTimeline": true,
+    "settledLegCashflows": true,
+    "remainingLegValuation": true,
+    "targetDate": true,
+    "targetPrice": true,
+    "scenarioPaths": true,
+    "greeks": true,
+    "fees": true,
+    "funding": true,
+    "marginEstimate": true,
+    "liquidationRisk": true,
+    "hedgeExpiryWarning": true,
+    "unboundedRiskWarning": true,
+    "avoidSingleExpiryMaxProfitLossForMixedExpiries": true
+  },
+  "paperTrading": true,
+  "saveStrategies": true,
+  "indicatorIntegration": true,
+  "backtestWhereDataAvailable": true
+}
