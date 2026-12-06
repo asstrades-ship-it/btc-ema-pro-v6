@@ -1,6 +1,5 @@
 'use strict';
-function sessionORB(rows,end){
- const start=Math.floor(end/14400)*14400;
+function sessionORB(rows,end,start=Math.floor(end/14400)*14400){
  const session=1+Math.floor((start%86400)/14400);
  const ranges={};
  for(const minutes of [5,15,60,240]){
@@ -12,4 +11,5 @@ function sessionORB(rows,end){
  }
  return {session,start,end:start+14400,ranges};
 }
-module.exports={sessionORB};
+function sessions(rows,end){const start=Math.floor(end/14400)*14400;return {current:sessionORB(rows,end,start),previous:sessionORB(rows,end,start-14400)};}
+module.exports={sessionORB,sessions};
