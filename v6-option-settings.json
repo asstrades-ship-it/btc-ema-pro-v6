@@ -47,7 +47,31 @@
     "indicatorTest": true,
     "backtest": true,
     "telegram": true,
-    "mobilePush": true
+    "mobilePush": true,
+    "strategyManager": true
   },
-  "maxAgeSeconds": 900
+  "maxAgeSeconds": 900,
+  "strategyManager": {
+    "includeExistingTechnicalIndicators": true,
+    "independentStrategies": true,
+    "combinedStrategies": true,
+    "indicatorRoles": [
+      "entry",
+      "confirmation",
+      "warning",
+      "exit"
+    ],
+    "defaultRole": "warning",
+    "logic": [
+      "AND",
+      "OR"
+    ],
+    "editableTimeframe": true,
+    "editableExpiry": true,
+    "editableThreshold": true,
+    "saveEditDelete": true,
+    "backtestRequired": true,
+    "liveAuthorization": false,
+    "preservePureWMA12": true
+  }
 }
