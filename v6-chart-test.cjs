@@ -24,5 +24,18 @@ assert.deepEqual(attempts,['sendPhoto','sendMessage','sendMessage','sendMessage'
 assert.equal(retry.chartProgress.text,true);
 await D.send(retry,'Test',flaky);
 assert.equal(attempts.length,5);
+const future={id:'BTCUSD:COMBINED:'+end,chart,title:'Pagination test',body:'Test',extraAlertSections:[{title:'Option PCR',text:'Synthetic test PCR 1.2'},{title:'Disabled',text:'Hidden',enabled:false}]};
+const numbered=[];
+await D.send(future,'Test',async(url,opts)=>{numbered.push(url.endsWith('sendPhoto')?opts.body.get('caption'):JSON.parse(opts.body).text);return {ok:true,json:async()=>({ok:true})};});
+assert.equal(numbered.length,5);
+numbered.forEach((v,i)=>assert.ok(v.startsWith('PAGE '+(i+1)+'/5')));
+assert.ok(numbered[4].includes('Option PCR'));
+assert.ok(!numbered.join(' ').includes('Hidden'));
+const long={id:'BTCUSD:COMBINED:'+end,chart,title:'Long test',body:'Test',extraAlertSections:[{title:'Long',text:'🔵'.repeat(5000)}]};
+const pages=[];
+await D.send(long,'Test',async(url,opts)=>{pages.push(url.endsWith('sendPhoto')?opts.body.get('caption'):JSON.parse(opts.body).text);return {ok:true,json:async()=>({ok:true})};});
+assert.ok(pages.length>5);
+pages.forEach((v,i)=>{assert.ok(v.startsWith('PAGE '+(i+1)+'/'+pages.length));assert.ok(v.length<=4096);});
+console.log('Automatic page numbering, extension, disabled section and long message PASS');
 console.log('Five timeframe PNG and mocked delivery PASS');
 })().catch(e=>{console.error(e);process.exitCode=1;});
