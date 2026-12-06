@@ -20,7 +20,17 @@ function capture(data,r){
  const high=Math.max(...current.map(x=>x.high)),low=Math.min(...current.map(x=>x.low));
  for(const [line,value] of Object.entries({Open:current[0].open,High:high,Low:low,Close:current.at(-1).close,Mid:(high+low)/2}))levels.push({tf:'4H',line:'Current '+line,value});
  }
- return {market:r.market,end:r.time,frames:tfs.map(tf=>({tf,...R.frame(data[tf]||[],tf,r.time)})),levels};
+ const E=require('./engine'), A=require('./stage41.cjs'), S=require('./stage1.cjs'), metrics=[];
+ for(const [tf,step] of Object.entries({'1m':60,...E.frames})){
+ const rows=(data[tf]||[]).filter(x=>x.time+step<=r.time);
+ if(rows.length<249||rows.at(-1).time+step!==Math.floor(r.time/step)*step||rows.some((x,i)=>i&&x.time-rows[i-1].time!==step))continue;
+ try{const a=E.analyze(rows,tf,0),m=S.series(rows),v=k=>m[k]?.at(-1);
+ const w=v('WMA12_close')-v('WMA144_close'),e=v('EMA50_close')-v('EMA200_close');
+ const d=tf==='1m'?null:A.indicators(rows,step);
+ metrics.push({tf,trend:w>0&&e>0?'BULLISH':w<0&&e<0?'BEARISH':'MIXED',rsi:a.rsi,adx:a.adx,plusDI:d?.plusDI,minusDI:d?.minusDI,volumeRatio:a.volumeMA>0?a.volume/a.volumeMA:null});
+ }catch(e){console.warn('Chart metrics unavailable',tf,e.message);}
+ }
+ return {market:r.market,end:r.time,metrics,frames:tfs.map(tf=>({tf,...R.frame(data[tf]||[],tf,r.time)})),levels};
 }
 function details(chart){
  const p=(chart.frames.find(f=>f.tf==='5m')||chart.frames[0]).rows.at(-1).close;
@@ -32,6 +42,9 @@ function details(chart){
  const selected=tf.startsWith('CPR')?a.filter(l=>['P','BC','TC','PP'].includes(l.line)):tf==='4H'?a.filter(l=>/^(Previous|Current) /.test(l.line)):a;
  out.push(tf+': '+(selected.length?selected.map(l=>l.line+' '+l.value.toFixed(2)).join(' | '):'Unavailable'));
  }
+ const n=x=>Number.isFinite(x)?x.toFixed(1):'N/A';
+ out.push('MTF TREND / RSI / ADX / DMI / VOL');
+ for(const m of chart.metrics||[])out.push(m.tf+' '+m.trend+' | RSI '+n(m.rsi)+' ADX '+n(m.adx)+' DI+ '+n(m.plusDI)+' DI- '+n(m.minusDI)+' VOL '+n(m.volumeRatio)+'x');
  return out.join('\n');
 }
 function png(chart){
