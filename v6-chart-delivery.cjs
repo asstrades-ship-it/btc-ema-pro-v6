@@ -14,6 +14,12 @@ function capture(data,r){
  }catch(e){console.warn('Additional chart levels unavailable:',e.message);}
  const four=(data['4h']||[]).filter(x=>x.time+14400<=r.time).at(-1);
  if(four&&four.time+14400===Math.floor(r.time/14400)*14400){for(const [line,value] of Object.entries({Open:four.open,High:four.high,Low:four.low,Close:four.close,Mid:(four.high+four.low)/2}))if(Number.isFinite(value))levels.push({tf:'4H',line:'Previous '+line,value});}
+ const start=Math.floor(r.time/14400)*14400;
+ const current=(data['5m']||[]).filter(x=>x.time>=start&&x.time+300<=r.time).sort((a,b)=>a.time-b.time);
+ if(current.length&&current.length===(r.time-start)/300&&current.every((x,i)=>x.time===start+i*300&&['open','high','low','close'].every(k=>Number.isFinite(x[k])))){
+ const high=Math.max(...current.map(x=>x.high)),low=Math.min(...current.map(x=>x.low));
+ for(const [line,value] of Object.entries({Open:current[0].open,High:high,Low:low,Close:current.at(-1).close,Mid:(high+low)/2}))levels.push({tf:'4H',line:'Current '+line,value});
+ }
  return {market:r.market,end:r.time,frames:tfs.map(tf=>({tf,...R.frame(data[tf]||[],tf,r.time)})),levels};
 }
 function details(chart){
@@ -23,7 +29,7 @@ function details(chart){
  const out=['Completed reference: '+p.toFixed(2),new Date(chart.end*1000).toLocaleString('en-GB',{timeZone:'Asia/Kolkata'})+' IST','MTF RESISTANCE',...ranked('R'),'MTF SUPPORT',...ranked('S')];
  for(const tf of ['CPR-D','CPR-W','CPR-M','CPR-Y','ORB','4H']){
  const a=chart.levels.filter(l=>l.tf===tf);
- const selected=tf.startsWith('CPR')?a.filter(l=>['P','BC','TC','PP'].includes(l.line)):tf==='4H'?a.filter(l=>l.line.startsWith('Previous ')):a;
+ const selected=tf.startsWith('CPR')?a.filter(l=>['P','BC','TC','PP'].includes(l.line)):tf==='4H'?a.filter(l=>/^(Previous|Current) /.test(l.line)):a;
  out.push(tf+': '+(selected.length?selected.map(l=>l.line+' '+l.value.toFixed(2)).join(' | '):'Unavailable'));
  }
  return out.join('\n');
