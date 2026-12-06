@@ -20,3 +20,5 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
 
 # Corrected chart retest with MTF levels
+
+# Retest enlarged chart panels and price axis
