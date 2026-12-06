@@ -67,7 +67,7 @@ function photo(chart){
 }
 function pageParts(j){
  const compact=(j.members||[]).map(m=>{const a=String(m.body).split('\n');const x=/^(\S+) (MA CROSS|PRICE CROSS) (.+) [↑↓]$/.exec(a[0]);const y=/^Level (\S+) \| (.+)$/.exec(a[1]||'');return x&&y?(m.side==='LONG'?'🔵 ':'🔴 ')+x[1]+' '+x[3]+' '+m.side+' | '+y[1]+' | '+y[2]:a.join('\n');});
- const events=[j.oneStatus||'',...(compact.length?compact:[j.body||''])].join('\n').replace(/_high/g,' H').replace(/_close/g,' C').replace(/_low/g,' L').replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g,x=>new Date(x).toLocaleString('en-GB',{timeZone:'Asia/Kolkata'})+' IST');
+ const events=[(j.oneStatus||'').replace('1m EMA200:','1m EMA200 alignment:'),...(compact.length?compact.filter(x=>x!==j.oneStatus):[j.body||''])].join('\n').replace(/_high/g,' H').replace(/_close/g,' C').replace(/_low/g,' L').replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g,x=>new Date(x).toLocaleString('en-GB',{timeZone:'Asia/Kolkata'})+' IST');
  const raw=details(j.chart,events).replace(/&amp;/g,'&');
  const sections=raw.split(/\n\n(?=[②③④])/);
  const parts=[(sections[0]||'').replace(/^[\s\S]*?(?=① MTF MA CROSSOVER ALERT)/,'').replace(/&amp;/g,'&'),(sections[1]||'').replace(/&amp;/g,'&')+'\n\n'+(sections[2]||''),sections[3]||''];
