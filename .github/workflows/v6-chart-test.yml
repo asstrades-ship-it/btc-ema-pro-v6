@@ -1,7 +1,7 @@
 name: V6 Chart Test
 on:
   push:
-    branches: [v6-telegram-production-upgrade, v6-telegram-compact-sr-final, v6-session-orb-upgrade]
+    branches: [v6-telegram-production-upgrade, v6-telegram-compact-sr-final, v6-session-orb-upgrade, v6-chart-fast-download]
   workflow_dispatch:
 permissions:
   contents: read
