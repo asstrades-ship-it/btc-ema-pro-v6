@@ -105,7 +105,7 @@ async function deliver(db,prefs=null){
    d.attempts++;
    try{
     if(ch==='telegram'){
-     await Chart.send(j,telegramText(j));
+     await Chart.send(j,telegramText(j),fetch,()=>save(db));
     }else{
      wp.setVapidDetails('https://asstrades-ship-it.github.io/btc-ema-pro-v6/',process.env.VAPID_PUBLIC_KEY,process.env.VAPID_PRIVATE_KEY);
      await wp.sendNotification(JSON.parse(process.env.WEB_PUSH_SUBSCRIPTION),JSON.stringify({title:j.title,body:((j.oneStatus?j.oneStatus+'\n':'')+j.body).slice(0,1500),url:'https://asstrades-ship-it.github.io/btc-ema-pro-v6/stage8-chart.html?v=847'}),{TTL:300,timeout:20000});
