@@ -21,11 +21,11 @@ function svg(frames,market,end,levels=[]){
  const lo=Math.min(...vals),hi=Math.max(...vals),pad=(hi-lo||1)*.06;
  const y=v=>top+35+220*(hi+pad-v)/(hi-lo+2*pad),x=j=>30+j*18;
  label(20,top+24,tf+' | Close '+rows.at(-1).close.toFixed(2),'#111827',22);
- for(let j=0;j<5;j++){const p=lo+(hi-lo)*j/4;out.push('<path d="M20 '+y(p)+' H930" stroke="#e5e7eb"/>');label(950,y(p)+5,p.toFixed(2));}
+ for(let j=0;j<5;j++){const p=lo+(hi-lo)*j/4;out.push('<path d="M20 '+y(p)+' H930" stroke="#e5e7eb"/>');}
  rows.forEach((r,j)=>{const c=r.close>=r.open?'#0000ff':'#ff0000';out.push('<path d="M'+x(j)+' '+y(r.high)+' V'+y(r.low)+'" stroke="'+c+'"/><rect x="'+(x(j)-5)+'" y="'+Math.min(y(r.open),y(r.close))+'" width="10" height="'+Math.max(1,Math.abs(y(r.open)-y(r.close)))+'" fill="'+c+'"/>');});
- for(const [k,a] of Object.entries(series)){let d='',prev=false; a.forEach((v,j)=>{if(!Number.isFinite(v)){prev=false;return;}d+=(prev?' L ':'M ')+x(j)+' '+y(v)+' ';prev=true;});out.push('<path d="'+d+'" fill="none" stroke="'+(colors[k.split('_')[0]]||'#555')+'" stroke-width="2.5"/>');}
- const p=rows.at(-1).close;for(const [side,arr] of [['R',levels.filter(l=>l.value>p).sort((a,b)=>a.value-b.value)],['S',levels.filter(l=>l.value<p).sort((a,b)=>b.value-a.value)]])arr.slice(0,5).forEach((l,j)=>{const c=side==='R'?'#dc2626':'#15803d';if(l.value>=lo-pad&&l.value<=hi+pad)out.push('<path d="M20 '+y(l.value)+' H930" stroke="'+c+'" stroke-dasharray="5 4"/>');label(1020,top+40+(side==='R'?j:j+5)*22,side+(j+1)+' '+l.value.toFixed(2),c,14);});
- label(20,top+285,new Date(rows[0].time*1000).toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata'})+' — '+new Date((rows.at(-1).time+steps[tf])*1000).toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata'})+' IST', '#555',16);
+ for(const [k,a] of Object.entries(series)){const c=colors[k.split('_')[0]]||'#555';for(let j=1;j<a.length;j++){if(!Number.isFinite(a[j-1])||!Number.isFinite(a[j]))continue;out.push('<line x1="'+x(j-1)+'" y1="'+y(a[j-1])+'" x2="'+x(j)+'" y2="'+y(a[j])+'" stroke="'+c+'" stroke-width="3"/>');}}
+ const p=rows.at(-1).close;for(const [side,arr] of [['R',levels.filter(l=>l.value>p).sort((a,b)=>a.value-b.value)],['S',levels.filter(l=>l.value<p).sort((a,b)=>b.value-a.value)]])arr.slice(0,5).forEach((l,j)=>{const c=side==='R'?'#dc2626':'#15803d';if(l.value>=lo-pad&&l.value<=hi+pad)out.push('<path d="M20 '+y(l.value)+' H930" stroke="'+c+'" stroke-dasharray="5 4"/>');label(940,top+40+(side==='R'?j:j+5)*22,side+(j+1)+' '+l.tf+' '+l.line.replace('_',' ')+' '+l.value.toFixed(2),c,14);});
+ for(const j of [0,10,20,30,40,49])label(x(j)-10,top+280,new Date((rows[j].time+steps[tf])*1000).toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}),'#555',16);label(940,top+285,'IST candle close','#555',16);
  });return out.join('')+'</svg>';
 }
 module.exports={frame,svg,steps};
