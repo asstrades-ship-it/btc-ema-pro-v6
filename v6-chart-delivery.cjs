@@ -58,7 +58,7 @@ function png(chart){
 }
 function photo(chart){
  const original=png(chart);
- const p=spawnSync('convert',['png:-','-background','white','-alpha','remove','-resize','1600x2400>','-strip','-sampling-factor','4:4:4','-quality','88','jpeg:-'],{input:original,maxBuffer:16*1024*1024,timeout:15000});
+ const p=spawnSync('convert',['png:-','-background','white','-alpha','remove','-resize','1400x2200>','-strip','-sampling-factor','4:2:0','-quality','76','jpeg:-'],{input:original,maxBuffer:16*1024*1024,timeout:15000});
  if(!p.error&&p.status===0&&p.stdout?.length>3&&p.stdout[0]===255&&p.stdout[1]===216&&p.stdout.length<original.length)return {bytes:p.stdout,type:'image/jpeg',name:'v6-chart.jpg'};
  return {bytes:original,type:'image/png',name:'v6-chart.png'};
 }
