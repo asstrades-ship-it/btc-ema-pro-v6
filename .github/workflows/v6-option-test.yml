@@ -1,0 +1,18 @@
+name: V6 Option Intelligence Test
+on:
+  workflow_dispatch:
+  push:
+    branches: [v6-smart-chart-v2-test]
+    paths: ['v6-option-*.cjs', '.github/workflows/v6-option-test.yml']
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node v6-option-test.cjs
+      - run: node v6-option-live-test.cjs
