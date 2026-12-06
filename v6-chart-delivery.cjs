@@ -78,8 +78,27 @@ async function send(j,text,fetcher=fetch,persist=()=>{}){
  }
  if(progress.photo&&(mode==='caption'||mode==='chart'))return;
  if(progress.text)return;
- const response=await fetcher(base+'/sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:chat,text:pure?text:('<b>ENTRY: WAIT</b>\nID: '+j.id+'\n'+text).replace(/\n/g,'\n'),parse_mode:'HTML'}),signal:AbortSignal.timeout(20000)});
+ const header='ENTRY: WAIT\nID: '+j.id+'\n';
+ const validChart=!pure&&j.chart&&j.chart.end===Number(j.id.split(':').at(-1))&&j.chart.market===j.id.split(':')[0];
+ if(validChart&&mode==='both'){
+ const events=[j.title,j.oneStatus||'',j.body||''].join('\n');
+ const raw=details(j.chart,events);
+ const sections=raw.split(/\n\n(?=[②③④])/);
+ const parts=[sections[0]||'',(sections[1]||'')+'\n\n'+(sections[2]||''),sections[3]||''];
+ const stamp=new Date(j.chart.end*1000).toLocaleString('en-GB',{timeZone:'Asia/Kolkata'})+' IST';
+ for(let i=0;i<parts.length;i++){
+ const key='part'+i;if(progress[key])continue;
+ const body=header+stamp+'\n'+parts[i];
+ const chunks=body.length<=3900?[body]:Array.from({length:Math.ceil(parts[i].length/3500)},(_,k)=>header+stamp+'\n'+parts[i].slice(k*3500,(k+1)*3500));
+ for(let k=0;k<chunks.length;k++){const ck=key+'_'+k;if(progress[ck])continue;
+ const response=await fetcher(base+'/sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:chat,text:chunks[k]}),signal:AbortSignal.timeout(20000)});
+ const result=await response.json();if(!response.ok||!result.ok){const e=Error('Telegram delivery failed');e.statusCode=response.ok?result.error_code:response.status;e.retryAfter=result.parameters?.retry_after;throw e;}progress[ck]=true;persist();}
+ progress[key]=true;persist();
+ }
+ }else{
+ const response=await fetcher(base+'/sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:chat,text:pure?text:('<b>ENTRY: WAIT</b>\nID: '+j.id+'\n'+text),parse_mode:'HTML'}),signal:AbortSignal.timeout(20000)});
  const result=await response.json();if(!response.ok||!result.ok){const e=Error('Telegram delivery failed');e.statusCode=response.ok?result.error_code:response.status;e.retryAfter=result.parameters?.retry_after;throw e;}
+ }
  progress.text=true;persist();
 }
 module.exports={capture,png,send,details};
