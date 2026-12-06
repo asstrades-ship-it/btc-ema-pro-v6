@@ -12,6 +12,6 @@ const png=D.png(chart);assert.equal(png.subarray(0,8).toString('hex'),'89504e470
 const calls=[];const mock=async(url)=>{calls.push(url.split('/').at(-1));return {ok:true,json:async()=>({ok:true})};};
 await D.send({id:'BTCUSD:COMBINED:'+end,chart,title:'Test',body:'Test'},'Test',mock);
 await D.send({id:'BTCUSD:WMA15:'+end,chart},'Test',mock);
-assert.deepEqual(calls,['sendPhoto','sendMessage']);
+assert.deepEqual(calls,['sendPhoto','sendMessage','sendMessage']);
 console.log('Five timeframe PNG and mocked delivery PASS');
 })().catch(e=>{console.error(e);process.exitCode=1;});
