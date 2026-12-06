@@ -16,6 +16,18 @@ function capture(data,r){
  if(four&&four.time+14400===Math.floor(r.time/14400)*14400){for(const [line,value] of Object.entries({Open:four.open,High:four.high,Low:four.low,Close:four.close,Mid:(four.high+four.low)/2}))if(Number.isFinite(value))levels.push({tf:'4H',line:'Previous '+line,value});}
  return {market:r.market,end:r.time,frames:tfs.map(tf=>({tf,...R.frame(data[tf]||[],tf,r.time)})),levels};
 }
+function details(chart){
+ const p=(chart.frames.find(f=>f.tf==='5m')||chart.frames[0]).rows.at(-1).close;
+ const fmt=l=>l.tf+' '+l.line.replaceAll('_',' ')+' '+l.value.toFixed(2);
+ const ranked=(side)=>chart.levels.filter(l=>side==='R'?l.value>p:l.value<p).sort((a,b)=>side==='R'?a.value-b.value:b.value-a.value).slice(0,5).map((l,i)=>side+(i+1)+' '+fmt(l));
+ const out=['Completed reference: '+p.toFixed(2),new Date(chart.end*1000).toLocaleString('en-GB',{timeZone:'Asia/Kolkata'})+' IST','MTF RESISTANCE',...ranked('R'),'MTF SUPPORT',...ranked('S')];
+ for(const tf of ['CPR-D','CPR-W','CPR-M','CPR-Y','ORB','4H']){
+ const a=chart.levels.filter(l=>l.tf===tf);
+ const selected=tf.startsWith('CPR')?a.filter(l=>['P','BC','TC','PP'].includes(l.line)):tf==='4H'?a.filter(l=>l.line.startsWith('Previous ')):a;
+ out.push(tf+': '+(selected.length?selected.map(l=>l.line+' '+l.value.toFixed(2)).join(' | '):'Unavailable'));
+ }
+ return out.join('\n');
+}
 function png(chart){
  const svg=R.svg(chart.frames,chart.market,chart.end,chart.levels);
  const p=spawnSync('rsvg-convert',['--format=png'],{input:svg,maxBuffer:16*1024*1024,timeout:15000});
@@ -29,6 +41,7 @@ async function send(j,text,fetcher=fetch,persist=()=>{}){
  const pure=j.id.includes(':WMA15:');
  const mode=pure?'text':(j.chartMode ||= JSON.parse(fs.readFileSync('v6-chart-settings.json','utf8')).alertFormat||'both');
  const progress=j.chartProgress ||= {};
+ if(!pure&&j.chart&&j.chart.end===Number(j.id.split(':').at(-1))&&j.chart.market===j.id.split(':')[0]){const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');const events=[j.title,j.oneStatus||'',j.body].join('\n').replace(/\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z/g,x=>new Date(x).toLocaleString('en-GB',{timeZone:'Asia/Kolkata'})+' IST');text=esc(details(j.chart))+'\n\n'+esc(events.slice(0,900));}
  let image;
  if(mode!=='text'&&!progress.photo&&!progress.fallback&&j.chart&&j.chart.market===j.id.split(':')[0]&&j.chart.end===Number(j.id.split(':').at(-1))&&!j.id.includes(':WMA15:')){
   try{image=png(j.chart);}catch(e){console.warn('Chart unavailable; text fallback');}
@@ -48,4 +61,4 @@ async function send(j,text,fetcher=fetch,persist=()=>{}){
  const result=await response.json();if(!response.ok||!result.ok){const e=Error('Telegram delivery failed');e.statusCode=response.ok?result.error_code:response.status;e.retryAfter=result.parameters?.retry_after;throw e;}
  progress.text=true;persist();
 }
-module.exports={capture,png,send};
+module.exports={capture,png,send,details};
