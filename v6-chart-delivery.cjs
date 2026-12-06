@@ -6,7 +6,15 @@ function capture(data,r){
  const cfg=JSON.parse(fs.readFileSync('v6-chart-settings.json','utf8'));
  const tfs=cfg.chartTimeframes;
  if(!Array.isArray(tfs)||!tfs.length||new Set(tfs).size!==tfs.length||tfs.some(t=>!Object.hasOwn(R.steps,t)))throw Error('Invalid chart selection');
- return {market:r.market,end:r.time,frames:tfs.map(tf=>({tf,...R.frame(data[tf]||[],tf,r.time)})),levels:r.maLevels||[]};
+ const levels=[...(r.maLevels||[])];
+ // Reuse existing frozen CPR, ORB and completed session levels; never authorize entries.
+ try{const a=require('./stage4.cjs').scan(data,r.time+5);const c=require('./stage3.cjs').levels(data['1d'],r.time-300);
+ for(const l of c.levels)levels.push({tf:l.tf,line:l.name,value:l.price,color:l.color,style:l.style});
+ for(const z of a.zones.filter(z=>/^(ORB|HLM)/.test(z.label)))levels.push({tf:z.label.startsWith('ORB')?'ORB':'4H',line:z.label,value:z.low});
+ }catch(e){console.warn('Additional chart levels unavailable:',e.message);}
+ const four=(data['4h']||[]).filter(x=>x.time+14400<=r.time).at(-1);
+ if(four&&four.time+14400===Math.floor(r.time/14400)*14400){for(const [line,value] of Object.entries({Open:four.open,High:four.high,Low:four.low,Close:four.close,Mid:(four.high+four.low)/2}))if(Number.isFinite(value))levels.push({tf:'4H',line:'Previous '+line,value});}
+ return {market:r.market,end:r.time,frames:tfs.map(tf=>({tf,...R.frame(data[tf]||[],tf,r.time)})),levels};
 }
 function png(chart){
  const svg=R.svg(chart.frames,chart.market,chart.end,chart.levels);
