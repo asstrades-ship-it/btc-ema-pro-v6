@@ -1,7 +1,7 @@
 'use strict';
 const S=require('./stage1.cjs');
 const steps={'1m':60,'5m':300,'15m':900,'30m':1800,'1h':3600};
-const colors={WMA12:'#000000',WMA144:'#00bfcf',EMA21:'#00ff00',EMA50:'#008000',EMA200:'#ff00ff',VWAP:'#6a6aff'};
+const colors={WMA12:'#000000',WMA144:'#00FFFF',EMA21:'#00ff00',EMA50:'#008000',EMA200:'#ff00ff',VWAP:'#6a6aff'};
 function frame(rows,tf,end){
  const step=steps[tf];if(!step)throw Error('Unsupported timeframe');
  const r=rows.filter(x=>x.time+step<=end);
