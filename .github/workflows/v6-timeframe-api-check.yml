@@ -1,0 +1,19 @@
+name: V6 Timeframe API Check
+on:
+  push:
+    branches: [v6-timeframe-api-check]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify timeframe without exposing credentials
+        env:
+          TOKEN: ${{ secrets.V6_SCANNER_TOKEN }}
+        run: |
+          node --input-type=module -e 'const token=process.env.TOKEN;if(!token)throw Error("Scanner credential unavailable");const r=await fetch("https://sri-matsya-trades-v6.srimatsyatrades.workers.dev/advanced/api/timeframe",{headers:{Authorization:"Bearer "+token},signal:AbortSignal.timeout(15000)});console.log("Timeframe API HTTP",r.status);if(!r.ok)process.exit(1);const x=await r.json();if(!["1m","3m","5m","15m","30m","1h","2h","4h","6h","1d"].includes(x.tf))throw Error("Unexpected timeframe response");console.log("Confirmed timeframe:",x.tf);'
