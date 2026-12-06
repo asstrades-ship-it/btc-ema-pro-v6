@@ -32,18 +32,18 @@ function capture(data,r){
  }
  return {market:r.market,end:r.time,metrics,frames:tfs.map(tf=>({tf,...R.frame(data[tf]||[],tf,r.time)})),levels};
 }
-function details(chart){
+function details(chart,events=''){
  const p=(chart.frames.find(f=>f.tf==='5m')||chart.frames[0]).rows.at(-1).close;
- const fmt=l=>l.tf+' '+l.line.replaceAll('_',' ')+' '+l.value.toFixed(2);
+ const fmt=l=>l.tf+' '+l.line.replace(/_high$/,' H').replace(/_close$/,' C').replace(/_low$/,' L')+' '+l.value.toFixed(2);
  const ranked=(side)=>chart.levels.filter(l=>side==='R'?l.value>p:l.value<p).sort((a,b)=>side==='R'?a.value-b.value:b.value-a.value).slice(0,5).map((l,i)=>side+(i+1)+' '+fmt(l));
- const out=['Completed reference: '+p.toFixed(2),new Date(chart.end*1000).toLocaleString('en-GB',{timeZone:'Asia/Kolkata'})+' IST','MTF RESISTANCE',...ranked('R'),'MTF SUPPORT',...ranked('S')];
+ const out=['Completed reference: '+p.toFixed(2),new Date(chart.end*1000).toLocaleString('en-GB',{timeZone:'Asia/Kolkata'})+' IST','','① MTF MA CROSSOVER ALERT',events||'No event details supplied','','② MTF SUPPORT & RESISTANCE','🔴 RESISTANCE',...ranked('R'),'🟢 SUPPORT',...ranked('S'),'','③ ADDITIONAL LEVELS'];
  for(const tf of ['CPR-D','CPR-W','CPR-M','CPR-Y','ORB','4H']){
  const a=chart.levels.filter(l=>l.tf===tf);
  const selected=tf.startsWith('CPR')?a.filter(l=>['P','BC','TC','PP'].includes(l.line)):tf==='4H'?a.filter(l=>/^(Previous|Current) /.test(l.line)):a;
  out.push(tf+': '+(selected.length?selected.map(l=>l.line+' '+l.value.toFixed(2)).join(' | '):'Unavailable'));
  }
  const n=x=>Number.isFinite(x)?x.toFixed(1):'N/A';
- out.push('MTF TREND / RSI / ADX / DMI / VOL');
+ out.push('','④ MTF TREND / RSI / ADX / DMI / VOL');
  for(const m of chart.metrics||[])out.push(m.tf+' '+m.trend+' | RSI '+n(m.rsi)+' ADX '+n(m.adx)+' DI+ '+n(m.plusDI)+' DI- '+n(m.minusDI)+' VOL '+n(m.volumeRatio)+'x');
  return out.join('\n');
 }
@@ -60,7 +60,7 @@ async function send(j,text,fetcher=fetch,persist=()=>{}){
  const pure=j.id.includes(':WMA15:');
  const mode=pure?'text':(j.chartMode ||= JSON.parse(fs.readFileSync('v6-chart-settings.json','utf8')).alertFormat||'both');
  const progress=j.chartProgress ||= {};
- if(!pure&&j.chart&&j.chart.end===Number(j.id.split(':').at(-1))&&j.chart.market===j.id.split(':')[0]){const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');const events=[j.title,j.oneStatus||'',j.body].join('\n').replace(/\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z/g,x=>new Date(x).toLocaleString('en-GB',{timeZone:'Asia/Kolkata'})+' IST');text=esc(details(j.chart))+'\n\n'+esc(events.slice(0,900));}
+ if(!pure&&j.chart&&j.chart.end===Number(j.id.split(':').at(-1))&&j.chart.market===j.id.split(':')[0]){const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');const events=[j.title,j.oneStatus||'',String(j.body||'').split(/MTF RESISTANCE|MTF SUPPORT/i)[0]].join('\n').replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g,x=>new Date(x).toLocaleString('en-GB',{timeZone:'Asia/Kolkata'})+' IST').replace(/_high/g,' H').replace(/_close/g,' C').replace(/_low/g,' L');text=esc(details(j.chart,events.slice(0,900)));}
  let image;
  if(mode!=='text'&&!progress.photo&&!progress.fallback&&j.chart&&j.chart.market===j.id.split(':')[0]&&j.chart.end===Number(j.id.split(':').at(-1))&&!j.id.includes(':WMA15:')){
   try{image=png(j.chart);}catch(e){console.warn('Chart unavailable; text fallback');}
