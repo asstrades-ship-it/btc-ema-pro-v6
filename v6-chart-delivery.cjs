@@ -39,11 +39,13 @@ function details(chart,events=''){
  const fmt=l=>l.tf+' '+l.line.replace(/_high$/,' H').replace(/_close$/,' C').replace(/_low$/,' L')+' '+l.value.toFixed(2);
  const ranked=(side)=>chart.levels.filter(l=>side==='R'?l.value>p:l.value<p).sort((a,b)=>side==='R'?a.value-b.value:b.value-a.value).slice(0,5).map((l,i)=>(side==='R'?'🔴 ':'🔵 ')+side+(i+1)+' '+fmt(l));
  const out=['Completed reference: '+p.toFixed(2),new Date(chart.end*1000).toLocaleString('en-GB',{timeZone:'Asia/Kolkata'})+' IST','','① MTF MA CROSSOVER ALERT',events||'No event details supplied','MTF MA alignment: '+(chart.metrics||[]).map(m=>(m.trend==='BULLISH'?'🔵':m.trend==='BEARISH'?'🔴':'🟠')+' '+m.tf).join(' | '),'','② MTF SUPPORT & RESISTANCE','🔴 RESISTANCE',...ranked('R'),'🔵 SUPPORT',...ranked('S'),'','③ ADDITIONAL LEVELS'];
- for(const tf of ['CPR-D','CPR-W','CPR-M','CPR-Y','ORB','4H']){
- const a=chart.levels.filter(l=>l.tf===tf);
- const selected=tf.startsWith('CPR')?a.filter(l=>['P','BC','TC','PP'].includes(l.line)):tf==='4H'?a.filter(l=>/^(Previous|Current) /.test(l.line)):a;
- out.push(tf+': '+(selected.length?selected.map(l=>l.line+' '+l.value.toFixed(2)).join(tf==='ORB'||tf==='4H'?'\n':' | '):'Unavailable'));
- }
+ const val=(tf,line)=>{const x=chart.levels.find(l=>l.tf===tf&&l.line===line);return Number.isFinite(x?.value)?x.value.toFixed(2):'N/A';};
+ out.push('📊 CPR | P / BC / TC');
+ for(const [tf,label] of [['CPR-D','DAY'],['CPR-W','WEEK'],['CPR-M','MONTH'],['CPR-Y','YEAR']])out.push(label+' | P '+(val(tf,'P')==='N/A'?val(tf,'PP'):val(tf,'P'))+' | BC '+val(tf,'BC')+' | TC '+val(tf,'TC'));
+ out.push('','🎯 ORB | 🔴 H / 🔵 L / 🟠 M');
+ for(const [n,label] of [[5,'5m'],[15,'15m'],[60,'1h'],[240,'4h']])out.push(label+' | H '+val('ORB','ORB'+n+'-H')+' | L '+val('ORB','ORB'+n+'-L')+' | M '+val('ORB','ORB'+n+'-M'));
+ out.push('','🕓 4H OHLC + MID','Level | Previous → Current');
+ for(const [k,label] of [['Open','⚪ O'],['High','🔴 H'],['Low','🔵 L'],['Close','⚪ C'],['Mid','🟠 M']])out.push(label+' | '+val('4H','Previous '+k)+' → '+val('4H','Current '+k));
  const n=x=>Number.isFinite(x)?x.toFixed(1):'N/A';
  out.push('','④ MTF TREND / RSI / ADX / DMI / VOL');
  for(const m of chart.metrics||[])out.push((m.trend==='BULLISH'?'🔵 ':m.trend==='BEARISH'?'🔴 ':'🟠 ')+m.tf+' '+m.trend+' | RSI '+n(m.rsi)+' ADX '+n(m.adx)+' DI+ '+n(m.plusDI)+' DI- '+n(m.minusDI)+' VOL '+n(m.volumeRatio)+'x');
