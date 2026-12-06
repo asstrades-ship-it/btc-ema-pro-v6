@@ -26,3 +26,5 @@ jobs:
 # Test chart and separate detail delivery
 
 # Combined CPR ORB 4H and metrics test
+
+# Trigger four-message Telegram live verification after test 51 PASS
