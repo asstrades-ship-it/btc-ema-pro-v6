@@ -62,7 +62,7 @@ async function send(j,text,fetcher=fetch,persist=()=>{}){
  const pure=j.id.includes(':WMA15:');
  const mode=pure?'text':(j.chartMode ||= JSON.parse(fs.readFileSync('v6-chart-settings.json','utf8')).alertFormat||'both');
  const progress=j.chartProgress ||= {};
- if(!pure&&j.chart&&j.chart.end===Number(j.id.split(':').at(-1))&&j.chart.market===j.id.split(':')[0]){const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');const events=[j.title,j.oneStatus||'',String(j.body||'').split(/MTF RESISTANCE|MTF SUPPORT/i)[0]].join('\n').replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g,x=>new Date(x).toLocaleString('en-GB',{timeZone:'Asia/Kolkata'})+' IST').replace(/_high/g,' H').replace(/_close/g,' C').replace(/_low/g,' L');text=esc(details(j.chart,events.slice(0,900)));}
+ if(!pure&&j.chart&&j.chart.end===Number(j.id.split(':').at(-1))&&j.chart.market===j.id.split(':')[0]){const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');const events=[j.title,j.oneStatus||'',String(j.body||'').split(/MTF RESISTANCE|MTF SUPPORT/i)[0]].join('\n').replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g,x=>new Date(x).toLocaleString('en-GB',{timeZone:'Asia/Kolkata'})+' IST').replace(/_high/g,' H').replace(/_close/g,' C').replace(/_low/g,' L');text=esc(details(j.chart,events.slice(0,900)).slice(0,3700));}
  let image;
  if(mode!=='text'&&!progress.photo&&!progress.fallback&&j.chart&&j.chart.market===j.id.split(':')[0]&&j.chart.end===Number(j.id.split(':').at(-1))&&!j.id.includes(':WMA15:')){
   try{image=png(j.chart);}catch(e){console.warn('Chart unavailable; text fallback');}
