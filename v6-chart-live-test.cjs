@@ -16,7 +16,11 @@ const E=require('./engine'),D=require('./v6-chart-delivery.cjs'),R=require('./v6
  const up=chart.levels.filter(l=>l.value>price).sort((a,b)=>a.value-b.value).slice(0,5);
  const dn=chart.levels.filter(l=>l.value<price).sort((a,b)=>b.value-a.value).slice(0,5);
  const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
- const job={id,chart,chartMode:'both',title:'TEST — NOT A TRADE SIGNAL',body:'Real candle chart test'};
+ const M=require('./mtf-live.cjs');
+ const events=M.collect(data,end,end-900);
+ const body=['Historical completed candle crossover test (last 15 minutes)',...events.map(e=>e.tf+' '+e.line+' '+e.side+' | '+e.level.toFixed(2)+' | '+new Date(e.time*1000).toISOString())].join('\n');
+ console.log('Actual crossover events: '+events.length);
+ const job={id,chart,chartMode:'both',title:'TEST — NOT A TRADE SIGNAL',body:events.length?body:body+'\nNo crossover in test window'};
  const detail=['TEST — NOT A TRADE SIGNAL','BTCUSD | 5m completed close: '+price,new Date(end*1000).toLocaleString('en-GB',{timeZone:'Asia/Kolkata'})+' IST','Resistance',...up.map(fmt),'Support',...dn.map(fmt)].map(esc).join('\n');
  await D.send(job,detail);
  if(!job.chartProgress?.photo||!job.chartProgress?.text)throw Error('Both messages not confirmed');
