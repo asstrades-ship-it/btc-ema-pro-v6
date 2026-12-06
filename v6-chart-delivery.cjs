@@ -61,9 +61,14 @@ function png(chart){
 }
 function photo(chart){
  const original=png(chart);
- const p=spawnSync('convert',['png:-','-background','white','-alpha','remove','-resize','1600x2600>','-strip','-sampling-factor','4:4:4','-quality','76','jpeg:-'],{input:original,maxBuffer:16*1024*1024,timeout:15000});
- if(!p.error&&p.status===0&&p.stdout?.length>3&&p.stdout[0]===255&&p.stdout[1]===216&&p.stdout.length<original.length)return {bytes:p.stdout,type:'image/jpeg',name:'v6-chart.jpg'};
- return {bytes:original,type:'image/png',name:'v6-chart.png'};
+ let best={bytes:original,type:'image/png',name:'v6-chart.png'};
+ for(const [size,sampling,quality] of [['1600x2600>','4:4:4','76'],['1600x2600>','4:2:0','76'],['1600x2600>','4:2:0','68'],['1500x2450>','4:2:0','64']]){
+ const p=spawnSync('convert',['png:-','-background','white','-alpha','remove','-resize',size,'-strip','-sampling-factor',sampling,'-quality',quality,'jpeg:-'],{input:original,maxBuffer:16*1024*1024,timeout:15000});
+ if(!p.error&&p.status===0&&p.stdout?.length>3&&p.stdout[0]===255&&p.stdout[1]===216&&p.stdout.length<best.bytes.length)best={bytes:p.stdout,type:'image/jpeg',name:'v6-chart.jpg'};
+ if(best.bytes.length<=500*1024)break;
+ }
+ console.log('Chart photo bytes:',best.bytes.length,'original:',original.length);
+ return best;
 }
 function pageParts(j){
  const compact=(j.members||[]).map(m=>{const a=String(m.body).split('\n');const x=/^(\S+) (MA CROSS|PRICE CROSS) (.+) [↑↓]$/.exec(a[0]);const y=/^Level (\S+) \| (.+)$/.exec(a[1]||'');return x&&y?(m.side==='LONG'?'🔵 ':'🔴 ')+x[1]+' '+x[3]+' '+m.side+' | '+y[1]+' | '+y[2]:a.join('\n');});
