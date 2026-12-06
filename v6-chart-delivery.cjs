@@ -32,7 +32,7 @@ function capture(data,r){
  metrics.push({tf,trend:w>0&&e>0?'BULLISH':w<0&&e<0?'BEARISH':'MIXED',rsi:a.rsi,adx:a.adx,plusDI:d?.plusDI,minusDI:d?.minusDI,volumeRatio:a.volumeMA>0?a.volume/a.volumeMA:null});
  }catch(e){console.warn('Chart metrics unavailable',tf,e.message);}
  }
- return {market:r.market,end:r.time,metrics,frames:tfs.map(tf=>({tf,...R.frame(data[tf]||[],tf,r.time)})),levels};
+ return {market:r.market,end:r.time,metrics,sessionORB:require('./v6-session-orb.cjs').sessions(data['5m']||[],r.time),frames:tfs.map(tf=>({tf,...R.frame(data[tf]||[],tf,r.time)})),levels};
 }
 function details(chart,events=''){
  const p=(chart.frames.find(f=>f.tf==='5m')||chart.frames[0]).rows.at(-1).close;
@@ -44,6 +44,7 @@ function details(chart,events=''){
  for(const [tf,label] of [['CPR-D','DAY'],['CPR-W','WEEK'],['CPR-M','MONTH'],['CPR-Y','YEAR']])out.push(label+' | P '+(val(tf,'P')==='N/A'?val(tf,'PP'):val(tf,'P'))+' | BC '+val(tf,'BC')+' | TC '+val(tf,'TC'));
  out.push('','🎯 ORB | 🔴 H / 🔵 L / 🟠 M');
  for(const [n,label] of [[5,'5m'],[15,'15m'],[60,'1h'],[240,'4h']])out.push(label+' | H '+val('ORB','ORB'+n+'-H')+' | L '+val('ORB','ORB'+n+'-L')+' | M '+val('ORB','ORB'+n+'-M'));
+ if(chart.sessionORB){for(const [key,label] of [['previous','PREVIOUS'],['current','CURRENT']]){const q=chart.sessionORB[key];out.push('','4H SESSION '+q.session+' | '+label+' ORB');for(const [n,range] of Object.entries(q.ranges))out.push(n+'m | '+(range.status==='READY'?'H '+range.H.toFixed(2)+' | L '+range.L.toFixed(2)+' | M '+range.M.toFixed(2):range.status));}}
  out.push('','🕓 4H OHLC + MID','Level | Previous → Current');
  for(const [k,label] of [['Open','⚪ O'],['High','🔴 H'],['Low','🔵 L'],['Close','⚪ C'],['Mid','🟠 M']])out.push(label+' | '+val('4H','Previous '+k)+' → '+val('4H','Current '+k));
  const n=x=>Number.isFinite(x)?x.toFixed(1):'N/A';
