@@ -1,0 +1,53 @@
+{
+  "enabled": true,
+  "markets": [
+    "BTCUSD",
+    "ETHUSD"
+  ],
+  "indicators": {
+    "Futures Open Interest": true,
+    "OI Buildup / Unwinding": true,
+    "OI PCR": true,
+    "Volume PCR": true,
+    "ATM PCR": true,
+    "Call / Put OI Change": true,
+    "Option S/R": true,
+    "Strike Shifting": true,
+    "Max Pain": true,
+    "IV / IV Skew": true,
+    "Option Greeks": true,
+    "ATM Straddle": true,
+    "Funding / Futures Basis": true,
+    "Multi-expiry Trend": true
+  },
+  "expiryDayOffsets": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "weekly": true,
+  "monthly": true,
+  "comparisonTimeframes": [
+    "5m",
+    "15m",
+    "30m",
+    "1h",
+    "4h",
+    "1d"
+  ],
+  "defaultTimeframe": "15m",
+  "changesOnly": true,
+  "warningOnly": true,
+  "researchOnly": true,
+  "entryAuthorized": false,
+  "autoTrading": false,
+  "outputs": {
+    "chart": true,
+    "indicatorTest": true,
+    "backtest": true,
+    "telegram": true,
+    "mobilePush": true
+  },
+  "maxAgeSeconds": 900
+}
