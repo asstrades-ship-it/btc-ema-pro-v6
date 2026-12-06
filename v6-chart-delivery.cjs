@@ -34,7 +34,7 @@ async function send(j,text,fetcher=fetch,persist=()=>{}){
   try{image=png(j.chart);}catch(e){console.warn('Chart unavailable; text fallback');}
  }
  if(image){
-  const f=new FormData();f.append('chat_id',chat);f.append('photo',new Blob([image],{type:'image/png'}),'v6-chart.png');f.append('caption',('ENTRY: WAIT\\n'+j.title+'\\nID: '+j.id+(mode==='caption'?'\\n'+j.body:'')).slice(0,950));
+  const f=new FormData();f.append('chat_id',chat);f.append('photo',new Blob([image],{type:'image/png'}),'v6-chart.png');f.append('caption',('ENTRY: WAIT\n'+j.title+'\nID: '+j.id+(mode==='caption'?'\n'+j.body:'')).slice(0,950));
   const response=await fetcher(base+'/sendPhoto',{method:'POST',body:f,signal:AbortSignal.timeout(20000)});
   const result=await response.json();
   if(response.ok&&result.ok){progress.photo=true;persist();}else{
