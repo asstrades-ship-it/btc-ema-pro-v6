@@ -90,7 +90,7 @@ async function deliver(db,prefs=null){
  db.outbox=keep;save(db);
  for(const j of db.outbox){
   const combined=/^(BTCUSD|ETHUSD):COMBINED:\d+$/.test(j.id)&&Array.isArray(j.members);
-  const pure15=/^(BTCUSD|ETHUSD):WMA15:\d+$/.test(j.id);if(!pure15&&!combined&&!/^(BTCUSD|ETHUSD):HCL:(?:1m~EMA200_TREND|(?:3m|5m|15m|30m|1h|2h|4h|6h|1d)~[A-Za-z0-9_/]+):(LONG|SHORT):\d+$/.test(j.id)&&!/^(BTCUSD|ETHUSD):HCL:(?:(?:WMA12|WMA144|EMA50|EMA200)_(?:high|close|low)|EMA21_close|VWAP):(LONG|SHORT):\d+$/.test(j.id)){for(const ch of ['telegram','mobile'])if(!j[ch]){j.delivery ||= {};j.delivery[ch] ||= {};j.delivery[ch].terminal='FILTERED_LEGACY';}continue;}
+  const pure15=/^(BTCUSD|ETHUSD):WMA15:\d+$/.test(j.id);if(!pure15&&!combined&&!/^(BTCUSD|ETHUSD):HCL:(?:1m~EMA200_TREND|(?:1m|3m|5m|15m|30m|1h|2h|4h|6h|1d)~[A-Za-z0-9_/]+):(LONG|SHORT):\d+$/.test(j.id)&&!/^(BTCUSD|ETHUSD):HCL:(?:(?:WMA12|WMA144|EMA50|EMA200)_(?:high|close|low)|EMA21_close|VWAP):(LONG|SHORT):\d+$/.test(j.id)){for(const ch of ['telegram','mobile'])if(!j[ch]){j.delivery ||= {};j.delivery[ch] ||= {};j.delivery[ch].terminal='FILTERED_LEGACY';}continue;}
   j.delivery ||= {};
   const created=Number(j.id.split(':').at(-1));
   for(const ch of ['telegram','mobile']){
