@@ -1,0 +1,115 @@
+{
+  "timezone": "Asia/Kolkata",
+  "sessionStart": "05:30",
+  "sessions": [
+    [
+      "05:30",
+      "09:30"
+    ],
+    [
+      "09:30",
+      "13:30"
+    ],
+    [
+      "13:30",
+      "17:30"
+    ],
+    [
+      "17:30",
+      "21:30"
+    ],
+    [
+      "21:30",
+      "01:30"
+    ],
+    [
+      "01:30",
+      "05:30"
+    ]
+  ],
+  "orbMinutes": [
+    5,
+    15,
+    60,
+    240
+  ],
+  "sessionFields": [
+    "open",
+    "high",
+    "low",
+    "close",
+    "mid",
+    "volume",
+    "futuresOI",
+    "callOI",
+    "putOI",
+    "PCR",
+    "IV",
+    "trend"
+  ],
+  "forecastCheckpoints": [
+    "09:30",
+    "13:30"
+  ],
+  "settlementSource": "verified contract metadata and actual settlement",
+  "expiryDayOffsets": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "weekly": true,
+  "monthly": true,
+  "inputs": [
+    "previous/current 24h OHLC",
+    "previous/current 4h OHLC MID",
+    "ORB",
+    "MTF MA trend",
+    "CPR",
+    "FIB",
+    "Futures OI",
+    "PCR",
+    "option OI zones",
+    "strike shifting",
+    "max pain",
+    "ATM straddle",
+    "IV",
+    "funding",
+    "volume"
+  ],
+  "forecastOutputs": [
+    "lowerZone",
+    "upperZone",
+    "centralEstimate",
+    "bullishScenario",
+    "bearishScenario",
+    "invalidation",
+    "dataCoverage"
+  ],
+  "freezeAtCheckpoint": true,
+  "developingLevelsUseAvailableDataOnly": true,
+  "backtest": {
+    "days": 90,
+    "pointInTimeOnly": true,
+    "compareCheckpoints": true,
+    "metrics": [
+      "zoneHitRate",
+      "absoluteError",
+      "zoneWidth",
+      "directionAccuracy",
+      "coverage"
+    ],
+    "missingData": "WAIT_DATA"
+  },
+  "outputs": {
+    "chart": true,
+    "indicatorTest": true,
+    "strategyManager": true,
+    "optionBuilder": true,
+    "telegram": true,
+    "mobilePush": true
+  },
+  "researchOnly": true,
+  "entryAuthorized": false,
+  "autoOrders": false
+}
