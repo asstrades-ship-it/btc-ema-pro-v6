@@ -16,5 +16,6 @@
     "4h",
     "6h",
     "1d"
-  ]
+  ],
+  "alertFormat": "both"
 }
