@@ -28,3 +28,5 @@ jobs:
 # Combined CPR ORB 4H and metrics test
 
 # Trigger four-message Telegram live verification after test 51 PASS
+
+# Verify red orange blue four-message format after test 53 PASS
