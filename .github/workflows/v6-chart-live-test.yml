@@ -36,3 +36,5 @@ jobs:
 # Trigger optimized chart size comparison and Telegram delivery
 
 # Test mobile JPEG compression profile
+
+# Test higher resolution zoom clarity profile
