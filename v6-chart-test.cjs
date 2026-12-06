@@ -12,6 +12,17 @@ const png=D.png(chart);assert.equal(png.subarray(0,8).toString('hex'),'89504e470
 const calls=[];const mock=async(url)=>{calls.push(url.split('/').at(-1));return {ok:true,json:async()=>({ok:true})};};
 await D.send({id:'BTCUSD:COMBINED:'+end,chart,title:'Test',body:'Test'},'Test',mock);
 await D.send({id:'BTCUSD:WMA15:'+end,chart},'Test',mock);
-assert.deepEqual(calls,['sendPhoto','sendMessage','sendMessage']);
+assert.deepEqual(calls,['sendPhoto','sendMessage','sendMessage','sendMessage','sendMessage']);
+const retry={id:'BTCUSD:COMBINED:'+end,chart,title:'Retry test',body:'Test'};
+let count=0;const attempts=[];
+const flaky=async(url)=>{attempts.push(url.split('/').at(-1));count++;return {ok:count!==3,status:503,json:async()=>({ok:count!==3})};};
+await assert.rejects(D.send(retry,'Test',flaky));
+assert.equal(retry.chartProgress.photo,true);
+assert.equal(retry.chartProgress.part0,true);
+await D.send(retry,'Test',flaky);
+assert.deepEqual(attempts,['sendPhoto','sendMessage','sendMessage','sendMessage','sendMessage']);
+assert.equal(retry.chartProgress.text,true);
+await D.send(retry,'Test',flaky);
+assert.equal(attempts.length,5);
 console.log('Five timeframe PNG and mocked delivery PASS');
 })().catch(e=>{console.error(e);process.exitCode=1;});
