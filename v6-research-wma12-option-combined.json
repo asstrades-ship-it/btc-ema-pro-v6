@@ -1,0 +1,52 @@
+{
+  "name": "WMA12 CLOSE 15M ALL CONFIRMATIONS",
+  "markets": [
+    "BTCUSD",
+    "ETHUSD"
+  ],
+  "entry": {
+    "indicator": "WMA12 Close",
+    "timeframe": "15m",
+    "trigger": "closed candle crossover",
+    "directions": [
+      "LONG",
+      "SHORT"
+    ]
+  },
+  "confirmations": {
+    "logic": "AND",
+    "indicators": [
+      "MTF Trend",
+      "Futures OI",
+      "PCR",
+      "Option S/R",
+      "Multi-expiry Trend",
+      "CPR",
+      "ORB",
+      "FIB",
+      "RSI",
+      "ADX",
+      "DMI",
+      "Volume",
+      "4H OHLC",
+      "IV",
+      "Funding"
+    ]
+  },
+  "backtest": {
+    "days": 90,
+    "netRiskReward": [
+      3,
+      5
+    ],
+    "comparePureBaseline": true,
+    "missingData": "WAIT_DATA",
+    "pointInTimeOnly": true,
+    "includeCosts": true
+  },
+  "researchOnly": true,
+  "entryAuthorized": false,
+  "autoTrading": false,
+  "preservePureWMA12": true,
+  "thresholdsStatus": "REQUIRES_VALIDATION"
+}
