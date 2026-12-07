@@ -1,0 +1,16 @@
+name: V6 Option Payoff Test
+on:
+  push:
+    branches: [v6-options-final-integration]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check v6-option-payoff.cjs && node v6-option-payoff-test.cjs
