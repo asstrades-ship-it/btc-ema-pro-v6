@@ -17,3 +17,17 @@ const original=JSON.stringify(p);
 const result=preview(p,[{...leg,side:'sell',lots:1,quantity:1,entryPrice:105}],{time:102,fees:1,requestId:'test'});
 assert.equal(JSON.stringify(p),original);assert.equal(result.status,'COMPARISON_READY');assert.equal(result.after.positions[0].quantity,1);assert.equal(result.autoOrders,false);
 console.log('Final paper movement, advisor and preview checks PASS');
+
+const {candidates}=require('./v6-option-auto-hedge.cjs');
+const market={status:'READY',asset:'BTC',futures:{mark:100,time:101},quotes:[{symbol:'P-BTC-95-091226',ask:2,time:101},{symbol:'C-BTC-105-091226',ask:2,time:101},{symbol:'P-BTC-90-091226',ask:1,time:1}]};
+assert.equal(candidates(p,market,{expiryCode:'091226',lots:1,now:101}).candidates[0].symbol,'P-BTC-95-091226');
+assert.equal(candidates(p,market,{expiryCode:'091226',lots:1,now:200}).status,'WAIT_DATA');
+const {assess}=require('./v6-option-risk-guard.cjs');
+const guard=assess(p,{usedMargin:100,equity:500},{now:101});
+assert.equal(guard.marginPercent,20);assert.equal(guard.riskVerified,false);assert.equal(guard.liquidationRisk,null);
+const {timeline}=require('./v6-option-multi-expiry.cjs');
+const call={id:'c',symbol:'C-BTC-100-091226',type:'call',side:'buy',quantity:1,entryPrice:5,strike:100,expiry:200};
+const put={id:'p',symbol:'P-BTC-100-101226',type:'put',side:'buy',quantity:1,entryPrice:4,strike:100,expiry:300};
+const t=timeline([call,put],[{time:200,spot:110,settlements:{200:110},marks:{[put.symbol]:3}},{time:300,spot:90,settlements:{300:90}}]);
+assert.equal(t.rows[0].remainingExpiries.length,1);assert.equal(t.rows[1].remainingExpiries.length,0);assert.equal(t.autoOrders,false);
+console.log('Auto hedge, risk guard and expiry timeline checks PASS');
