@@ -23,8 +23,13 @@ function read(asset,now,{file=path.join(__dirname,'stage8-state.json')}={}){
  add('EMA',[last('EMA21_close'),last('EMA50_close'),last('EMA200_close')]);
  add('VWAP',[last('VWAP')]);
  for(const period of ['D','W','M','Y'])add('CPR-'+period,['BC','TC'].map(k=>snap.lines?.find(l=>l.name==='CPR-'+period+' '+k)?.value));
- }catch{missing.push('EMA / VWAP / CPR snapshot unavailable or stale');}
- missing.push('ORB range schema requires verification');
+ for(const period of [5,15,60,240]){
+ const key='ORB'+period;
+ const [lo,hi,mid]=['L','H','M'].map(k=>snap.lines?.find(l=>l.key===key&&l.name===key+'-'+k)?.value);
+ if([lo,hi,mid].every(Number.isFinite)&&hi>=lo&&mid>=lo&&mid<=hi){add(key,[lo,hi]);Object.assign(signals[key],{low:lo,high:hi,mid});}
+ else missing.push(key+' range unavailable');
+ }
+ }catch{missing.push('EMA / VWAP / CPR / ORB snapshot unavailable or stale');}
  return {signals,missing,source:'Local Stage 8 state file',researchOnly:true,indicatorsComplete:false,autoOrders:false};
 }
 module.exports={read};
