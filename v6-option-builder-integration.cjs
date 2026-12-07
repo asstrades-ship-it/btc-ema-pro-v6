@@ -13,7 +13,7 @@ async function prepare({name='CUSTOM',selections},resolver=resolve){
  if(rule&&l.type!==rule[0])throw Error('Wrong contract type');
  return {...l,id:'leg-'+i};
  }));
- const assets=new Set(legs.map(l=>l.symbol.includes('BTC')?'BTC':'ETH'));
+ const assets=new Set(legs.map(l=>{const m=/^(BTC|ETH|XAUT)USD$|^[CP]-(BTC|ETH|XAUT)-[0-9.]+-[0-9]{6}$/.exec(l.symbol);if(!m)throw Error('Unsupported underlying');return m[1]||m[2];}));
  if(assets.size!==1)throw Error('Mixed underlying not supported');
  const ready=legs.every(l=>Number.isFinite(l.entryPrice)&&l.entryPrice>=0);
  return {name,legs,status:ready?'PREVIEW_READY':'WAIT_DATA',researchOnly:true,autoOrders:false,riskVerified:false,entryAuthorized:false};
