@@ -14,3 +14,5 @@ jobs:
         with:
           node-version: '22'
       - run: node --check v6-option-payoff.cjs && node v6-option-payoff-test.cjs
+
+      - run: node v6-option-test.cjs
