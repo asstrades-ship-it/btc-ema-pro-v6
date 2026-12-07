@@ -24,3 +24,5 @@ jobs:
       - run: node v6-option-pricing-test.cjs
 
       - run: node v6-option-contracts-test.cjs
+
+      - run: node v6-option-chain-history-test.cjs
