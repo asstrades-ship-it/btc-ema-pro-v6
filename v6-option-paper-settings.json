@@ -1,0 +1,89 @@
+{
+  "researchOnly": true,
+  "autoOrders": false,
+  "savedStrategies": {
+    "multiple": true,
+    "operations": [
+      "create",
+      "save",
+      "edit",
+      "duplicate",
+      "archive"
+    ],
+    "freezeLegsOnStart": true,
+    "independentCapital": true,
+    "independentRisk": true
+  },
+  "paperTrading": {
+    "parallel": true,
+    "operations": [
+      "start",
+      "pause",
+      "resume",
+      "close"
+    ],
+    "entryPricing": "executable bid/ask plus slippage",
+    "markPricing": "timestamped market quotes",
+    "missingData": "WAIT_DATA",
+    "settlement": "verified expiry settlement",
+    "trackUntilAllLegsClosed": true,
+    "fees": true,
+    "funding": true,
+    "marginAndLiquidationModelRequired": true
+  },
+  "backtest": {
+    "days": 90,
+    "pointInTimeOnly": true,
+    "requireHistoricalOptionQuotes": true,
+    "missingData": "REPORT_COVERAGE_NO_SYNTHETIC_FILLS",
+    "compareStrategies": true,
+    "netRR": [
+      3,
+      5
+    ],
+    "metrics": [
+      "netPnL",
+      "winRate",
+      "maxDrawdown",
+      "profitFactor",
+      "marginUsage",
+      "expiryPnL",
+      "hedgeGap",
+      "fees",
+      "funding"
+    ]
+  },
+  "expiryIdeas": {
+    "dayOffsets": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "weekly": true,
+    "monthly": true,
+    "multiExpiry": true,
+    "inputs": [
+      "MTF Trend",
+      "OI",
+      "PCR",
+      "IV",
+      "Option S/R",
+      "Funding",
+      "Liquidity"
+    ],
+    "rankBy": [
+      "definedRisk",
+      "netRewardRisk",
+      "liquidity",
+      "margin"
+    ],
+    "noTradeOnMissingData": true
+  },
+  "outputs": {
+    "dashboard": true,
+    "chart": true,
+    "telegram": true,
+    "mobilePush": true
+  }
+}
