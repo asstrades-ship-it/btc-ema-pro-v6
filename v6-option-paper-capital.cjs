@@ -16,7 +16,7 @@ function snapshot(p){
  const realized=(v?.realized??0)+(ledger?.realizedGross??0),unrealized=closed?0:v?.unrealized??null;
  const net=unrealized===null?null:realized+unrealized-charges,equity=net===null?null:p.capital+net;
  const available=equity===null||p.usedMargin===null?null:equity-p.usedMargin;
- return {originalPositions:(p.originalLegs??p.legs).map(positionView),currentPositions:p.legs.filter(l=>!v?.rows?.some(r=>r.id===l.id&&r.settled)).map(positionView),adjustmentHistory:(ledger?.history??[]).slice(-100),historyCount:ledger?.history?.length??0,id:p.id,status:p.status,capital:p.capital,realizedGross:v||ledger||closed?realized:null,unrealizedGross:unrealized,charges,net,equity,usedMargin:p.usedMargin,available,marginSource:p.marginSource,returnPercent:net===null?null:100*net/p.capital,researchOnly:true,autoOrders:false};
+ return {movement:p.paperMovement??null,originalPositions:(p.originalLegs??p.legs).map(positionView),currentPositions:p.legs.filter(l=>!v?.rows?.some(r=>r.id===l.id&&r.settled)).map(positionView),adjustmentHistory:(ledger?.history??[]).slice(-100),historyCount:ledger?.history?.length??0,id:p.id,status:p.status,capital:p.capital,realizedGross:v||ledger||closed?realized:null,unrealizedGross:unrealized,charges,net,equity,usedMargin:p.usedMargin,available,marginSource:p.marginSource,returnPercent:net===null?null:100*net/p.capital,researchOnly:true,autoOrders:false};
 }
 function mark(p,scenario,{usedMargin=null}={}){
  if(p.status!=='RUNNING')throw Error('Paper strategy not running');
