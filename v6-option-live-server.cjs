@@ -1,5 +1,6 @@
 'use strict';
 const http=require('node:http');
+const {prepare}=require('./v6-option-builder-integration.cjs');
 const fs=require('node:fs');
 const path=require('node:path');
 const {loadMarket}=require('./v6-option-market-feed.cjs');
@@ -16,7 +17,12 @@ async function market(asset){
 }
 function createServer(){return http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
- try{const u=new URL(req.url,'http://localhost');if(req.method!=='GET'){res.writeHead(405);return res.end();}
+ try{const u=new URL(req.url,'http://localhost');if(u.pathname==='/api/prepare'&&req.method==='POST'){
+ if(req.headers.origin&&req.headers.origin!=='http://'+req.headers.host){res.writeHead(403);return res.end();}
+ let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>65536){res.writeHead(413);return res.end();}}
+ try{const d=JSON.parse(body);if(!Array.isArray(d.selections)||d.selections.length<1||d.selections.length>20)throw Error('Preview supports 1–20 legs per request');const result=await prepare({name:'CUSTOM',selections:d.selections});res.setHeader('Content-Type','application/json');return res.end(JSON.stringify(result));}catch(e){res.writeHead(400,{'Content-Type':'application/json'});return res.end(JSON.stringify({status:'WAIT_DATA',reason:String(e.message),researchOnly:true,autoOrders:false}));}
+ }
+ if(req.method!=='GET'){res.writeHead(405);return res.end();}
  if(u.pathname==='/'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(fs.readFileSync(path.join(__dirname,'v6-options-dashboard.html')));}
  if(u.pathname==='/api/market'){const asset=u.searchParams.get('asset');if(!assets.includes(asset)){res.writeHead(400);return res.end('Invalid market');}res.setHeader('Content-Type','application/json');return res.end(JSON.stringify(await market(asset)));}
  res.writeHead(404);res.end('Not found');
