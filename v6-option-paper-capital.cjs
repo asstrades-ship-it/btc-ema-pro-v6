@@ -9,7 +9,7 @@ function start(saved,{time,entryCosts,usedMargin=null}){
  return {...p,usedMargin,marginSource:usedMargin===null?'WAIT_DATA':'USER_ESTIMATE',hypotheticalEntry:true};
 }
 function validateMargin(m){if(m!==null&&(!Number.isFinite(m)||m<0))throw Error('Invalid margin estimate');}
-function positionView(l){return {symbol:l.symbol,side:l.side,lots:l.lots,quantity:l.quantity,entryPrice:l.entryPrice,expiry:l.expiry??null};}
+function positionView(l){return {id:l.id,symbol:l.symbol,side:l.side,lots:l.lots,quantity:l.quantity,entryPrice:l.entryPrice,expiry:l.expiry??null};}
 function snapshot(p){
  const ledger=p.adjustmentLedger,closed=p.status==='CLOSED'&&p.legs.length===0;
  const v=p.valuation,charges=(v?.costs??p.entryCosts)+(ledger?.fees??0);
