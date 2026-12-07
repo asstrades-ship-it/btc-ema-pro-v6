@@ -28,11 +28,13 @@ function run(rows,start,end,qty,mode){
  const side=p>w(i,12)&&prev<=w(i-1,12)?1:p<w(i,12)&&prev>=w(i-1,12)?-1:0;
  if(!side||pos?.side===side)continue;
  if(pos){const gross=(p-pos.price)*pos.side*qty*85,fees=(p+pos.price)*qty*.0005*1.18*85,net=gross-fees,b=weeks[Math.min(4,Math.floor((t-start-1)/(7*DAY)))];b.trades++;b.wins+=net>0?1:0;b.gross+=gross;b.fees+=fees;b.net+=net;equity+=net;peak=Math.max(peak,equity);drawdown=Math.max(drawdown,peak-equity);pos=null;}
- const m=w(i,144),old=w(i-1,144);
- const trend=e50[i]<m&&m<e200[i]&&e50[i]<e50[i-1]&&m<old&&e200[i]<e200[i-1]?-1:e50[i]>m&&m>e200[i]&&e50[i]>e50[i-1]&&m>old&&e200[i]>e200[i-1]?1:0;
+ const m=w(i,144),fast=w(i,12);
+ const wt=Math.sign(fast-m);
+ const et=e21[i]>e50[i]&&e50[i]>e200[i]?1:e21[i]<e50[i]&&e50[i]<e200[i]?-1:0;
+ const trend=mode==='WMA'?wt:et;
  if(mode==='PURE'||trend===side)pos={side,price:p,time:t,ema21:e21[i]};else blocked++;
  }
  const total=weeks.reduce((a,b)=>{for(const k of Object.keys(a))a[k]+=b[k];return a},{trades:0,wins:0,gross:0,fees:0,net:0});
  return {weeks,total,drawdown,blocked,openPosition:pos};
 }
-(async()=>{const end=1796640300,start=end-30*DAY;for(const [symbol,qty] of [['BTCUSD',.01],['ETHUSD',.3]]){const rows=await candles(symbol,start-400*STEP,end);console.log(JSON.stringify({symbol,PURE:run(rows,start,end,qty,'PURE'),TREND:run(rows,start,end,qty,'TREND')}));}})().catch(e=>{console.error(e);process.exitCode=1});
+(async()=>{const end=1796640300,start=end-30*DAY;for(const [symbol,qty] of [['BTCUSD',.01],['ETHUSD',.3]]){const rows=await candles(symbol,start-400*STEP,end);console.log(JSON.stringify({symbol,PURE:run(rows,start,end,qty,'PURE'),WMA:run(rows,start,end,qty,'WMA'),EMA:run(rows,start,end,qty,'EMA')}));}})().catch(e=>{console.error(e);process.exitCode=1});
