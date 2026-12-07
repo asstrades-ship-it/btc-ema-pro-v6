@@ -69,14 +69,17 @@ function paperControls(s){const host=node('section',''),status=node('p','Paper: 
  if(!confirm(action==='fullExit'?'Close all '+positions.length+' paper positions at available AUTO quotes?':'Close '+data.lots+' lots of '+data.symbol+' at available AUTO quote?'))return;
  Object.assign(data,{fees:Number(fee),requestId:crypto.randomUUID(),confirm:true});
  }if(action==='adjust'||action==='previewAdjustment'){
+ const selections=[];do{
  const symbol=prompt('Contract symbol (same underlying; exact expiry)',s.legs[0].symbol);if(!symbol)return;
  const side=prompt('BUY or SELL (opposite side reduces or reverses position)','BUY')?.trim().toLowerCase();if(!['buy','sell'].includes(side))return;
  const lots=Number(prompt('Additional lots','1'));if(!Number.isSafeInteger(lots)||lots<=0)return;
  const mode=prompt('AUTO or MANUAL price','AUTO')?.trim().toUpperCase();if(!['AUTO','MANUAL'].includes(mode))return;
  const selection={symbol:symbol.trim().toUpperCase(),side,lots,mode};if(mode==='MANUAL'){const raw=prompt('Manual entry price USD');if(raw===null||!raw.trim()||!Number.isFinite(Number(raw))||Number(raw)<0)return;selection.manualPrice=Number(raw);}
+ selections.push(selection);
+ }while(selections.length<20&&confirm('Add another adjustment leg?'));
  const fee=prompt('Estimated adjustment charges USD (required)');if(fee===null||!fee.trim()||!Number.isFinite(Number(fee))||Number(fee)<0)return;
- if(action==='adjust'&&!confirm('Simulate '+side.toUpperCase()+' '+lots+' lots '+selection.symbol+' at '+(mode==='AUTO'?'next available quote':selection.manualPrice)+'? Opposite fills can reverse the position.'))return;
- Object.assign(data,{selections:[selection],fees:Number(fee),requestId:crypto.randomUUID(),confirm:true});
+ if(action==='adjust'&&!confirm('Simulate '+selections.length+' legs? Opposite fills can reverse positions.'))return;
+ Object.assign(data,{selections,fees:Number(fee),requestId:crypto.randomUUID(),confirm:true});
  }if(action==='start'){const raw=prompt('Estimated entry charges USD (required)');if(raw===null||!raw.trim()||!Number.isFinite(Number(raw))||Number(raw)<0)return;data.entryCosts=Number(raw);const margin=prompt('Estimated used margin USD (blank if unknown)','');if(margin===null)return;if(margin.trim()&&(!Number.isFinite(Number(margin))||Number(margin)<0))return;data.usedMargin=margin.trim()?Number(margin):null;if(!confirm('Start hypothetical paper session at saved entry prices?'))return;}if(action==='reset'){if(!confirm('Erase paper session history? Saved strategy remains.'))return;data.confirm=true;}busy=true;paperEpoch++;Object.values(buttons).forEach(x=>x.disabled=true);try{const r=await fetch('/api/paper',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const d=await r.json();if(!r.ok)throw Error(d.reason||'Paper action failed');if(action==='previewAdjustment')renderAdjustment(d,data);else if(['adjust','partialExit','fullExit','reset'].includes(action))adjustmentBox.replaceChildren();}catch(e){status.textContent=e.message;}finally{busy=false;paperEpoch++;await pollPaper();}};host.append(b);}
  const adjustmentBox=node('section','');host.append(adjustmentBox);
  function renderAdjustment(d,request){adjustmentBox.replaceChildren(node('h4','ADJUSTMENT PREVIEW — NOT APPLIED'),node('p',d.status+' | Estimated charges '+fmt(d.estimatedAdjustmentFees)),node('p',d.assumption));const val=(s,k,u)=>s[u]?'UNBOUNDED':fmt(s[k]);adjustmentBox.append(table('Before / after',['Metric','Before','After'],[['Maximum profit',val(d.before,'maxProfit','profitUnbounded'),val(d.after,'maxProfit','profitUnbounded')],['Maximum loss',val(d.before,'maxLoss','lossUnbounded'),val(d.after,'maxLoss','lossUnbounded')]]));if(d.status!=='COMPARISON_READY')return;
