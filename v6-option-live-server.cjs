@@ -34,7 +34,21 @@ function createServer(){const saved=require('./v6-option-saved-strategies.cjs').
  const next=paper.mark(p,{time:now,spot:f.mark,futuresMark:f.mark,marks,costs:0},{usedMargin:p.usedMargin});const movement=require('./v6-option-paper-movement.cjs').monitor(next,{spot:f.mark,quoteTime:f.time,marks:Object.fromEntries(m.quotes.map(q=>[q.symbol,q])),now});if(movement.status==='READY')next.paperMovement=movement.state;
  sessions.set(p.id,next);return {...paper.snapshot(next),riskLimits:next.riskLimits??null,advice:require('./v6-option-paper-advisor.cjs').review(next,paper.snapshot(next),{now,valuationTime:now,limits:next.riskLimits}),valuationStatus:'ESTIMATE',valuationTime:now,feeAssumption:'Recorded entry and adjustment charges only; excludes unrecorded exit fees and funding'};
  }catch(e){return {...paper.snapshot(p),riskLimits:p.riskLimits??null,advice:{status:'WAIT',reasons:['Fresh valuation unavailable']},net:null,equity:null,available:null,realizedGross:null,unrealizedGross:null,returnPercent:null,valuationStatus:'WAIT_DATA',reason:e.message};}
- }));return rows;})().finally(()=>{scanning=null;});return scanning;}
+ }));
+ if(process.env.V6_OPTIONS_TELEGRAM_TOKEN&&process.env.V6_OPTIONS_TELEGRAM_CHAT_ID){
+ const notify=require('./v6-option-notification.cjs');let budget=5;
+ for(const row of rows){if(row.valuationStatus!=='ESTIMATE'||budget<=0)continue;
+ const p=sessions.get(row.id);if(!p||p.status!=='RUNNING')continue;
+ const key=e=>JSON.stringify([e.key,e.threshold,e.time]);
+ const sent=new Set(p.telegramDelivered??[]);
+ for(const e of p.paperMovement?.history??[]){if(budget<=0)break;if(sent.has(key(e))||Date.now()/1000-e.time>300)continue;
+ budget--;const result=await notify.deliver(notify.format(p.id,e));if(result.status!=='DELIVERED')break;
+ const current=sessions.get(p.id);if(!current||current.time!==p.time)break;
+ sent.add(key(e));sessions.set(p.id,{...current,telegramDelivered:[...new Set([...(current.telegramDelivered??[]),...sent])].slice(-200)});
+ }
+ }
+ }
+ return rows;})().finally(()=>{scanning=null;});return scanning;}
  const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
  try{const u=new URL(req.url,'http://localhost');if(u.pathname==='/api/paper'){
