@@ -20,3 +20,5 @@ jobs:
       - run: node v6-option-paper-test.cjs
 
       - run: node v6-option-strategy-builder-test.cjs
+
+      - run: node v6-option-pricing-test.cjs
