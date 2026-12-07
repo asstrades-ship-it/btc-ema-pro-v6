@@ -14,6 +14,8 @@ jobs:
           node-version: '22'
       - name: Verify timeframe without exposing credentials
         env:
-          TOKEN: ${{ secrets.V6_TIMEFRAME_TOKEN }}
+          TOKEN: ${{ secrets.V6_SCANNER_TOKEN }}
         run: |
           node --input-type=module -e 'const token=process.env.TOKEN?.trim();if(!token)throw Error("Credential unavailable");for(const path of ["/v6/live-alerts","/advanced/api/timeframe"]){const r=await fetch("https://sri-matsya-trades-v6.srimatsyatrades.workers.dev"+path,{headers:{Authorization:"Bearer "+token},redirect:"manual",signal:AbortSignal.timeout(15000)});console.log(path,"HTTP",r.status);if(r.ok&&path.endsWith("/timeframe")){const x=await r.json();if(["1m","3m","5m","15m","30m","1h","2h","4h","6h","1d"].includes(x.tf))console.log("Confirmed timeframe:",x.tf);else throw Error("Unexpected timeframe response");}if(!r.ok)process.exitCode=1;}'
+
+# Verify deployed version d90f3209
