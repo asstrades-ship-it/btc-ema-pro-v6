@@ -42,3 +42,7 @@ jobs:
       - run: node v6-option-dashboard-service-test.cjs
 
       - run: node v6-option-market-feed-test.cjs
+
+      - run: node v6-option-final-integration-test.cjs
+      - run: node --check v6-option-live-server.cjs
+      - run: node -e "const fs=require('node:fs'); const s=fs.readFileSync('v6-options-dashboard.html','utf8'); for(const m of s.matchAll(/<script>([\\s\\S]*?)<\\/script>/g))new Function(m[1]);"
