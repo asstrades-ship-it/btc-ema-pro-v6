@@ -9,13 +9,14 @@ function start(saved,{time,entryCosts,usedMargin=null}){
  return {...p,usedMargin,marginSource:usedMargin===null?'WAIT_DATA':'USER_ESTIMATE',hypotheticalEntry:true};
 }
 function validateMargin(m){if(m!==null&&(!Number.isFinite(m)||m<0))throw Error('Invalid margin estimate');}
+function positionView(l){return {symbol:l.symbol,side:l.side,lots:l.lots,quantity:l.quantity,entryPrice:l.entryPrice,expiry:l.expiry??null};}
 function snapshot(p){
  const ledger=p.adjustmentLedger,closed=p.status==='CLOSED'&&p.legs.length===0;
  const v=p.valuation,charges=(v?.costs??p.entryCosts)+(ledger?.fees??0);
  const realized=(v?.realized??0)+(ledger?.realizedGross??0),unrealized=closed?0:v?.unrealized??null;
  const net=unrealized===null?null:realized+unrealized-charges,equity=net===null?null:p.capital+net;
  const available=equity===null||p.usedMargin===null?null:equity-p.usedMargin;
- return {id:p.id,status:p.status,capital:p.capital,realizedGross:v||ledger||closed?realized:null,unrealizedGross:unrealized,charges,net,equity,usedMargin:p.usedMargin,available,marginSource:p.marginSource,returnPercent:net===null?null:100*net/p.capital,researchOnly:true,autoOrders:false};
+ return {originalPositions:(p.originalLegs??p.legs).map(positionView),currentPositions:p.legs.filter(l=>!v?.rows?.some(r=>r.id===l.id&&r.settled)).map(positionView),adjustmentHistory:(ledger?.history??[]).slice(-100),historyCount:ledger?.history?.length??0,id:p.id,status:p.status,capital:p.capital,realizedGross:v||ledger||closed?realized:null,unrealizedGross:unrealized,charges,net,equity,usedMargin:p.usedMargin,available,marginSource:p.marginSource,returnPercent:net===null?null:100*net/p.capital,researchOnly:true,autoOrders:false};
 }
 function mark(p,scenario,{usedMargin=null}={}){
  if(p.status!=='RUNNING')throw Error('Paper strategy not running');
