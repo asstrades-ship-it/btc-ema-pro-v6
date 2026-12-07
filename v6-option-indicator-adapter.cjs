@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path');
-function read(asset,now,{file=path.join(__dirname,'stage8-state.json')}={}){
+function read(asset,now,{file=path.join(process.env.V6_OPTIONS_STAGE8_DIR||__dirname,'stage8-state.json')}={}){
  const signals={},missing=[];
  try{
  if(!['BTC','ETH','XAUT'].includes(asset)||!Number.isFinite(now))throw Error('Invalid input');
