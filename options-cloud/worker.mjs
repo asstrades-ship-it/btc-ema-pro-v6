@@ -1,3 +1,4 @@
+import {loadMarket} from './market-feed.mjs';
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 async function authorized(request,env){
  if(typeof env.OPTIONS_ACCESS_TOKEN!=='string'||env.OPTIONS_ACCESS_TOKEN.length<32)return false;
@@ -34,6 +35,21 @@ export default {async fetch(request,env){
  }
  if(request.method!=='GET')return json({status:'METHOD_NOT_ALLOWED'},405);
  try{
+ if(url.pathname==='/api/market'){
+ const asset=url.searchParams.get('asset');
+ if(!['BTC','ETH','XAUT'].includes(asset))return json({status:'INVALID_MARKET'},400);
+ const now=Date.now()/1000,bucket=Math.floor(now/60);
+ const rows=await env.DB.prepare('SELECT payload FROM market_history WHERE asset=? AND bucket BETWEEN ? AND ? ORDER BY bucket DESC').bind(asset,bucket-6,bucket-4).all();
+ const history=rows.results.flatMap(r=>JSON.parse(r.payload));
+ const market=await loadMarket(asset,{history});
+ if(market.status==='READY'){
+ const payload=JSON.stringify(market.quotes);
+ if(payload.length<=500000){
+ await env.DB.batch([env.DB.prepare('INSERT OR IGNORE INTO market_history(asset,bucket,payload) VALUES(?,?,?)').bind(asset,bucket,payload),env.DB.prepare('DELETE FROM market_history WHERE bucket<?').bind(bucket-15)]);
+ }
+ }
+ return json(market);
+ }
  if(url.pathname==='/health'){
  await env.DB.prepare('SELECT 1 AS ok').first();
  return json({status:'READY',database:'CONNECTED',researchOnly:true,autoOrders:false});
