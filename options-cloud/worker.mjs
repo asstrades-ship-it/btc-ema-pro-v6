@@ -10,6 +10,28 @@ async function authorized(request,env){
 export default {async fetch(request,env){
  const url=new URL(request.url);
  if(!await authorized(request,env))return json({status:'UNAUTHORIZED'},401);
+ if(url.pathname==='/api/strategies'&&['POST','DELETE'].includes(request.method)){
+ try{
+ if(request.headers.get('Origin')&&request.headers.get('Origin')!==url.origin)return json({status:'FORBIDDEN'},403);
+ const reader=request.body?.getReader();if(!reader)return json({status:'INVALID_BODY'},400);
+ let size=0;const chunks=[];while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>65536){await reader.cancel();return json({status:'TOO_LARGE'},413);}chunks.push(value);}
+ const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}
+ const d=JSON.parse(new TextDecoder().decode(bytes));
+ if(!d||typeof d!=='object'||Array.isArray(d))return json({status:'INVALID_BODY'},400);
+ if(request.method==='DELETE'){
+ if(typeof d.id!=='string'||!/^[a-zA-Z0-9-]{1,80}$/.test(d.id))return json({status:'INVALID_ID'},400);
+ const result=await env.DB.prepare('DELETE FROM strategies WHERE id=? AND NOT EXISTS(SELECT 1 FROM paper_sessions WHERE strategy_id=? AND status!=?)').bind(d.id,d.id,'CLOSED').run();
+ return json({status:result.meta.changes?'DELETED':'NOT_FOUND_OR_ACTIVE',autoOrders:false});
+ }
+ const name=typeof d.name==='string'?d.name.trim():'';
+ if(!name||name.length>100||!d.payload||typeof d.payload!=='object'||Array.isArray(d.payload))return json({status:'INVALID_STRATEGY'},400);
+ const id=d.id??crypto.randomUUID();
+ if(typeof id!=='string'||!/^[a-zA-Z0-9-]{1,80}$/.test(id))return json({status:'INVALID_ID'},400);
+ const payload=JSON.stringify(d.payload),now=Date.now();
+ await env.DB.prepare('INSERT INTO strategies(id,name,payload,updated_at) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,payload=excluded.payload,updated_at=excluded.updated_at').bind(id,name,payload,now).run();
+ return json({status:'SAVED_DRAFT',id,researchOnly:true,autoOrders:false});
+ }catch(e){return json({status:String(e.message).includes('Maximum 50 strategies')?'LIMIT_REACHED':'SAVE_FAILED',autoOrders:false},400);}
+ }
  if(request.method!=='GET')return json({status:'METHOD_NOT_ALLOWED'},405);
  try{
  if(url.pathname==='/health'){
