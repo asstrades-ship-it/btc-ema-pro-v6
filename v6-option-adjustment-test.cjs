@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict'),{adjust}=require('./v6-option-adjustment-ledger.cjs');
+const f=(id,side,quantity,price,symbol='BTCUSD')=>({id,side,quantity,price,symbol,fee:1});
+const a=adjust({},[f('1','buy',10,200),f('2','buy',5,140)],100);
+assert.equal(a.positions.BTCUSD.average,180);
+const b=adjust(a,[f('3','sell',5,190)],101);
+assert.equal(b.positions.BTCUSD.quantity,10);assert.equal(b.realizedGross,50);assert.equal(b.realizedNet,47);
+const c=adjust(b,[f('4','sell',15,170)],102);
+assert.equal(c.positions.BTCUSD.quantity,-5);assert.equal(c.positions.BTCUSD.average,170);
+assert.equal(c.realizedGross,-50);
+assert.equal(a.history.length,2);
+assert.throws(()=>adjust(c,[f('5','buy',1,170),f('4','buy',1,170)],103));
+assert.equal(c.history.length,4);
+const d=adjust(c,[f('6','buy',1,5,'C-BTC-60000-081226'),f('7','buy',1,6,'C-BTC-60000-091226')],104);
+assert.equal(Object.keys(d.positions).length,3);
+console.log('Adjustment ledger, average, reversal, duplicate and expiry isolation PASS');
