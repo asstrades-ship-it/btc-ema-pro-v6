@@ -13,3 +13,6 @@ CREATE TABLE IF NOT EXISTS notification_outbox (
 );
 CREATE INDEX IF NOT EXISTS paper_status ON paper_sessions(status);
 CREATE INDEX IF NOT EXISTS outbox_pending ON notification_outbox(status,created_at);
+
+CREATE TABLE IF NOT EXISTS market_history (asset TEXT NOT NULL, bucket INTEGER NOT NULL, payload TEXT NOT NULL CHECK(json_valid(payload)), PRIMARY KEY(asset,bucket));
+CREATE INDEX IF NOT EXISTS market_history_bucket ON market_history(bucket);
