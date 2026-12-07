@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict'),{adjust}=require('./v6-option-adjustment-ledger.cjs'),{compare}=require('./v6-option-adjustment-preview.cjs');
+const p=adjust({},[{id:'a',symbol:'BTCUSD',side:'buy',quantity:1,price:100}],100);
+const f=[{id:'b',symbol:'P-BTC-100-081226',side:'buy',quantity:1,price:5}];
+const grid=[80,100,110,120].map(spot=>({spot,marks:{BTCUSD:spot,'P-BTC-100-081226':Math.max(0,100-spot)}}));
+const r=compare(p,f,101,grid);
+assert.equal(r.rows[0].before,-20);assert.equal(r.rows[0].after,-5);
+assert.equal(r.rows[3].after,15);assert.deepEqual(r.breakEvenEstimates.after,[105]);
+assert.equal(p.history.length,1);assert.equal(r.riskVerified,false);
+assert.throws(()=>compare(p,f,101,[{spot:80,marks:{}},{spot:100,marks:{}}]));
+console.log('Adjustment payoff comparison and break-even estimates PASS');
