@@ -84,7 +84,12 @@ function createServer(){const saved=require('./v6-option-saved-strategies.cjs').
  const {reviewLossPercent,maxLossPercent,maxMarginPercent}=d;
  if(p.status==='CLOSED'||![reviewLossPercent,maxLossPercent,maxMarginPercent].every(Number.isFinite)||reviewLossPercent<=0||maxLossPercent<=reviewLossPercent||maxMarginPercent<=0||maxMarginPercent>100)throw Error('Invalid paper risk limits');
  p={...p,riskLimits:{reviewLossPercent,maxLossPercent,maxMarginPercent}};sessions.set(d.id,p);
-   }else if(d.action==='compareHedges'){
+    }else if(d.action==='autoHedges'){
+ if(p.status!=='RUNNING'||!p.legs.length)throw Error('Running paper session required');
+ const asset=p.legs[0].symbol.match(/BTC|ETH|XAUT/)[0],m=await market(asset),current=sessions.get(d.id);
+ if(!current||current.status!=='RUNNING'||current.time!==p.time||JSON.stringify(current.legs)!==JSON.stringify(p.legs))throw Error('Session changed; retry');
+ return res.end(JSON.stringify(require('./v6-option-auto-hedge.cjs').candidates(current,m,{expiryCode:d.expiryCode,lots:d.lots,now:Date.now()/1000})));
+ }else if(d.action==='compareHedges'){
  if(p.status!=='RUNNING'||!Array.isArray(d.candidates)||!d.candidates.length||d.candidates.length>5)throw Error('Provide 1–5 candidate hedges for a running paper session');
  const candidates=[];
  for(const candidate of d.candidates){
