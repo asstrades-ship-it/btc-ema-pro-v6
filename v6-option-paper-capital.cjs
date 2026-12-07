@@ -10,9 +10,12 @@ function start(saved,{time,entryCosts,usedMargin=null}){
 }
 function validateMargin(m){if(m!==null&&(!Number.isFinite(m)||m<0))throw Error('Invalid margin estimate');}
 function snapshot(p){
- const v=p.valuation,net=v?.net??null,equity=net===null?null:p.capital+net;
+ const ledger=p.adjustmentLedger,closed=p.status==='CLOSED'&&p.legs.length===0;
+ const v=p.valuation,charges=(v?.costs??p.entryCosts)+(ledger?.fees??0);
+ const realized=(v?.realized??0)+(ledger?.realizedGross??0),unrealized=closed?0:v?.unrealized??null;
+ const net=unrealized===null?null:realized+unrealized-charges,equity=net===null?null:p.capital+net;
  const available=equity===null||p.usedMargin===null?null:equity-p.usedMargin;
- return {id:p.id,status:p.status,capital:p.capital,realizedGross:v?.realized??null,unrealizedGross:v?.unrealized??null,charges:v?.costs??p.entryCosts,net,equity,usedMargin:p.usedMargin,available,marginSource:p.marginSource,returnPercent:net===null?null:100*net/p.capital,researchOnly:true,autoOrders:false};
+ return {id:p.id,status:p.status,capital:p.capital,realizedGross:v||ledger||closed?realized:null,unrealizedGross:unrealized,charges,net,equity,usedMargin:p.usedMargin,available,marginSource:p.marginSource,returnPercent:net===null?null:100*net/p.capital,researchOnly:true,autoOrders:false};
 }
 function mark(p,scenario,{usedMargin=null}={}){
  if(p.status!=='RUNNING')throw Error('Paper strategy not running');
