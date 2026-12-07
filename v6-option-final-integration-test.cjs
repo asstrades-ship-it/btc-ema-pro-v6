@@ -28,6 +28,6 @@ assert.equal(guard.marginPercent,20);assert.equal(guard.riskVerified,false);asse
 const {timeline}=require('./v6-option-multi-expiry.cjs');
 const call={id:'c',symbol:'C-BTC-100-091226',type:'call',side:'buy',quantity:1,entryPrice:5,strike:100,expiry:200};
 const put={id:'p',symbol:'P-BTC-100-101226',type:'put',side:'buy',quantity:1,entryPrice:4,strike:100,expiry:300};
-const t=timeline([call,put],[{time:200,spot:110,settlements:{200:110},marks:{[put.symbol]:3}},{time:300,spot:90,settlements:{300:90}}]);
+const t=timeline([call,put],[{time:200,spot:110,settlements:{200:110},marks:{[put.id]:3}},{time:300,spot:90,settlements:{300:90}}]);
 assert.equal(t.rows[0].remainingExpiries.length,1);assert.equal(t.rows[1].remainingExpiries.length,0);assert.equal(t.autoOrders,false);
 console.log('Auto hedge, risk guard and expiry timeline checks PASS');
