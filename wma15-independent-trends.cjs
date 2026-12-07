@@ -25,7 +25,8 @@ function run(rows,start,end,qty,mode){
  let pos=null,equity=0,peak=0,drawdown=0,blocked=0;
  for(let i=warm;i<rows.length;i++){
  const p=rows[i].close,t=rows[i].time+STEP,prev=rows[i-1].close;
- const side=p>w(i,12)&&prev<=w(i-1,12)?1:p<w(i,12)&&prev>=w(i-1,12)?-1:0;
+ const line=mode==='EMA'?e21[i]:w(i,12), prior=mode==='EMA'?e21[i-1]:w(i-1,12);
+ const side=p>line&&prev<=prior?1:p<line&&prev>=prior?-1:0;
  if(!side||pos?.side===side)continue;
  if(pos){const gross=(p-pos.price)*pos.side*qty*85,fees=(p+pos.price)*qty*.0005*1.18*85,net=gross-fees,b=weeks[Math.min(4,Math.floor((t-start-1)/(7*DAY)))];b.trades++;b.wins+=net>0?1:0;b.gross+=gross;b.fees+=fees;b.net+=net;equity+=net;peak=Math.max(peak,equity);drawdown=Math.max(drawdown,peak-equity);pos=null;}
  const m=w(i,144),fast=w(i,12);
