@@ -35,7 +35,8 @@ function createServer(){const saved=require('./v6-option-saved-strategies.cjs').
  if(!fresh(f)||f.mark<=0)throw Error('Fresh futures mark required');
  const marks={};for(const l of p.legs){if(l.type==='perpetual')continue;if(l.expiry<=now)throw Error('Official settlement required');const q=m.quotes.find(x=>x.symbol===l.symbol);if(!fresh(q))throw Error('Missing fresh mark '+l.symbol);marks[l.id]=q.mark;}
  if(sessions.get(p.id)!==p||p.status!=='RUNNING')return {...paper.snapshot(sessions.get(p.id)??p),valuationStatus:'WAIT_DATA'};
- const next=paper.mark(p,{time:now,spot:f.mark,futuresMark:f.mark,marks,costs:0},{usedMargin:p.usedMargin});sessions.set(p.id,next);return {...paper.snapshot(next),valuationStatus:'ESTIMATE',valuationTime:now,feeAssumption:'Recorded entry and adjustment charges only; excludes unrecorded exit fees and funding'};
+ const next=paper.mark(p,{time:now,spot:f.mark,futuresMark:f.mark,marks,costs:0},{usedMargin:p.usedMargin});const movement=require('./v6-option-paper-movement.cjs').monitor(next,{spot:f.mark,quoteTime:f.time,marks:Object.fromEntries(m.quotes.map(q=>[q.symbol,q])),now});if(movement.status==='READY')next.paperMovement=movement.state;
+ sessions.set(p.id,next);return {...paper.snapshot(next),valuationStatus:'ESTIMATE',valuationTime:now,feeAssumption:'Recorded entry and adjustment charges only; excludes unrecorded exit fees and funding'};
  }catch(e){return {...paper.snapshot(p),net:null,equity:null,available:null,realizedGross:null,unrealizedGross:null,returnPercent:null,valuationStatus:'WAIT_DATA',reason:e.message};}
  }));return res.end(JSON.stringify(rows));}
  if(req.method!=='POST'||req.headers.origin!=='http://'+req.headers.host){res.writeHead(403);return res.end();}
