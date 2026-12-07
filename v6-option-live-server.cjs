@@ -35,13 +35,20 @@ function createServer(){const saved=require('./v6-option-saved-strategies.cjs').
  if(!fresh(f)||f.mark<=0)throw Error('Fresh futures mark required');
  const marks={};for(const l of p.legs){if(l.type==='perpetual')continue;if(l.expiry<=now)throw Error('Official settlement required');const q=m.quotes.find(x=>x.symbol===l.symbol);if(!fresh(q))throw Error('Missing fresh mark '+l.symbol);marks[l.id]=q.mark;}
  if(sessions.get(p.id)!==p||p.status!=='RUNNING')return {...paper.snapshot(sessions.get(p.id)??p),valuationStatus:'WAIT_DATA'};
- const next=paper.mark(p,{time:now,spot:f.mark,futuresMark:f.mark,marks,costs:0},{usedMargin:p.usedMargin});sessions.set(p.id,next);return {...paper.snapshot(next),valuationStatus:'ESTIMATE',valuationTime:now,feeAssumption:'Entry charges only; excludes exit fees and funding'};
+ const next=paper.mark(p,{time:now,spot:f.mark,futuresMark:f.mark,marks,costs:0},{usedMargin:p.usedMargin});sessions.set(p.id,next);return {...paper.snapshot(next),valuationStatus:'ESTIMATE',valuationTime:now,feeAssumption:'Recorded entry and adjustment charges only; excludes unrecorded exit fees and funding'};
  }catch(e){return {...paper.snapshot(p),net:null,equity:null,available:null,realizedGross:null,unrealizedGross:null,returnPercent:null,valuationStatus:'WAIT_DATA',reason:e.message};}
  }));return res.end(JSON.stringify(rows));}
  if(req.method!=='POST'||req.headers.origin!=='http://'+req.headers.host){res.writeHead(403);return res.end();}
  try{let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>65536)throw Error('Body too large');}const d=JSON.parse(body);let p=sessions.get(d.id);
  if(d.action==='start'){if(p)throw Error('Session already exists');const s=saved.list().find(x=>x.id===d.id);p=paper.start(s,{time:Date.now()/1000,entryCosts:d.entryCosts,usedMargin:d.usedMargin??null});sessions.set(d.id,p);}
- else {if(!p)throw Error('Session not found');if(d.action==='pause'||d.action==='resume'){p=JSON.parse(JSON.stringify(p));if(d.action==='pause')paper.pause(p);else paper.resume(p);sessions.set(d.id,p);}else if(d.action==='reset'){if(p.status==='RUNNING'||d.confirm!==true)throw Error('Pause and confirm reset');sessions.delete(d.id);return res.end(JSON.stringify({reset:true}));}else throw Error('Unknown action');}
+ else {if(!p)throw Error('Session not found');if(d.action==='adjust'){
+ if(p.status!=='RUNNING'||d.confirm!==true||!Array.isArray(d.selections)||d.selections.length<1||d.selections.length>20||!Number.isFinite(d.fees)||d.fees<0||typeof d.requestId!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(d.requestId))throw Error('Invalid confirmed paper adjustment');
+ const result=await prepare({name:'CUSTOM',selections:d.selections});
+ if(result.status!=='PREVIEW_READY')throw Error(result.reason||'Adjustment pricing unavailable');
+ const current=sessions.get(d.id);
+ if(!current||current.status!=='RUNNING'||current.adjustmentLedger?.history.length!==p.adjustmentLedger?.history.length||current.time!==p.time)throw Error('Session changed; review adjustment again');
+ p=require('./v6-option-paper-adjustment.cjs').apply(current,result.legs,{time:Date.now()/1000,fees:d.fees,requestId:d.requestId});sessions.set(d.id,p);
+ }else if(d.action==='pause'||d.action==='resume'){p=JSON.parse(JSON.stringify(p));if(d.action==='pause')paper.pause(p);else paper.resume(p);sessions.set(d.id,p);}else if(d.action==='reset'){if(p.status==='RUNNING'||d.confirm!==true)throw Error('Pause and confirm reset');sessions.delete(d.id);return res.end(JSON.stringify({reset:true}));}else throw Error('Unknown action');}
  return res.end(JSON.stringify(paper.snapshot(p)));}catch(e){res.writeHead(400);return res.end(JSON.stringify({reason:e.message}));}
  }
  if(u.pathname==='/api/saved'){
