@@ -40,3 +40,5 @@ jobs:
       - run: node v6-option-advisor-test.cjs
 
       - run: node v6-option-dashboard-service-test.cjs
+
+      - run: node v6-option-market-feed-test.cjs
