@@ -6,7 +6,7 @@ function adjust(state,fills,time){
  next.positions??={};next.history??=[];next.realizedGross??=0;next.fees??=0;
  const ids=new Set(next.history.map(x=>x.id));
  for(const f of fills){
- if(typeof f.id!=='string'||!f.id||ids.has(f.id)||! /^(BTCUSD|ETHUSD|[CP]-(BTC|ETH)-[0-9.]+-[0-9]{6})$/.test(f.symbol))throw Error('Invalid or duplicate fill');
+ if(typeof f.id!=='string'||!f.id||ids.has(f.id)||! /^(BTCUSD|ETHUSD|XAUTUSD|[CP]-(BTC|ETH|XAUT)-[0-9.]+-[0-9]{6})$/.test(f.symbol))throw Error('Invalid or duplicate fill');
  const p=next.positions[f.symbol];
  const r=applyFill(p,f);
  if(Math.abs(r.quantity)<1e-12)delete next.positions[f.symbol];else next.positions[f.symbol]={symbol:r.symbol,quantity:r.quantity,average:r.average};
