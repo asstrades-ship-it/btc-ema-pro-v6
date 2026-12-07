@@ -10,11 +10,12 @@ function review(p,snapshot,{now,valuationTime,limits}={}){
  const base=advise(p,{time:valuationTime,net:snapshot.net,marginPercent:margin,marketMovePercent:move,riskVerified:false,indicatorsComplete:false},limits??{},now);
  if(base.status==='EXIT')return base;
  if(!limits||!Number.isFinite(limits.reviewLossPercent)||limits.reviewLossPercent<=0||!Number.isFinite(limits.maxLossPercent)||limits.maxLossPercent<=limits.reviewLossPercent||!Number.isFinite(limits.maxMarginPercent)||limits.maxMarginPercent<=0||limits.maxMarginPercent>100)return result('WAIT',['Configure paper risk limits']);
- const reasons=[];
+ const guard=require('./v6-option-risk-guard.cjs').assess(p,snapshot,{now});
+ const reasons=[...guard.warnings];
  if(-100*snapshot.net/p.capital>=limits.reviewLossPercent)reasons.push('Paper loss review threshold reached');
  if(Number.isFinite(move)&&Math.abs(move)>=2)reasons.push('Underlying movement review threshold reached');
  if(Number.isFinite(margin)&&margin>=limits.maxMarginPercent)reasons.push('Estimated margin review threshold reached');
- if(reasons.length)return result('ADJUST',[...reasons,'Review only; hedge, liquidation and indicator checks not verified']);
- return result('WAIT',['Hedge, liquidation and indicator checks not verified; HOLD not authorized']);
+ if(reasons.length)return result('ADJUST',[...reasons,...guard.missing,'Review only; hedge coverage not verified']);
+ return result('WAIT',[...guard.missing,'Hedge coverage not verified; HOLD not authorized']);
 }
 module.exports={review};
