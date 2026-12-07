@@ -84,7 +84,19 @@ function createServer(){const saved=require('./v6-option-saved-strategies.cjs').
  const {reviewLossPercent,maxLossPercent,maxMarginPercent}=d;
  if(p.status==='CLOSED'||![reviewLossPercent,maxLossPercent,maxMarginPercent].every(Number.isFinite)||reviewLossPercent<=0||maxLossPercent<=reviewLossPercent||maxMarginPercent<=0||maxMarginPercent>100)throw Error('Invalid paper risk limits');
  p={...p,riskLimits:{reviewLossPercent,maxLossPercent,maxMarginPercent}};sessions.set(d.id,p);
-  }else if(d.action==='previewAdjustment'){
+   }else if(d.action==='compareHedges'){
+ if(p.status!=='RUNNING'||!Array.isArray(d.candidates)||!d.candidates.length||d.candidates.length>5)throw Error('Provide 1–5 candidate hedges for a running paper session');
+ const candidates=[];
+ for(const candidate of d.candidates){
+ if(!Array.isArray(candidate.selections)||!candidate.selections.length||candidate.selections.length>20||!Number.isFinite(candidate.fees)||candidate.fees<0)throw Error('Invalid hedge candidate');
+ const result=await prepare({name:'CUSTOM',selections:candidate.selections});
+ if(result.status!=='PREVIEW_READY')throw Error(result.reason||'Hedge pricing unavailable');
+ candidates.push({name:String(candidate.name??'Candidate '+(candidates.length+1)).slice(0,80),legs:result.legs,fees:candidate.fees});
+ }
+ const current=sessions.get(d.id);
+ if(!current||current.status!=='RUNNING'||current.time!==p.time||JSON.stringify(current.legs)!==JSON.stringify(p.legs)||current.adjustmentLedger?.history.length!==p.adjustmentLedger?.history.length)throw Error('Session changed; retry comparison');
+ return res.end(JSON.stringify(require('./v6-option-hedge-research.cjs').compare(current,candidates,Date.now()/1000)));
+ }else if(d.action==='previewAdjustment'){
  if(p.status!=='RUNNING'||!Array.isArray(d.selections)||d.selections.length<1||d.selections.length>20||!Number.isFinite(d.fees)||d.fees<0)throw Error('Invalid adjustment preview');
  const result=await prepare({name:'CUSTOM',selections:d.selections});
  if(result.status!=='PREVIEW_READY')throw Error(result.reason||'Preview pricing unavailable');
