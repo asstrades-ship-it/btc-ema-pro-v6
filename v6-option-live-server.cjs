@@ -18,16 +18,25 @@ async function market(asset){
  history.set(asset,h.slice(-200000));cache.set(asset,{time:Date.now()/1000,data});return data;})();
  pending.set(asset,job);try{return await job;}finally{pending.delete(asset);}
 }
-function createServer(){const saved=require('./v6-option-saved-strategies.cjs').store(path.join(require('node:os').homedir(),'.sri-matsya-v6','saved-strategies.json'));const previews=new Map();return http.createServer(async(req,res)=>{
+function createServer(){const saved=require('./v6-option-saved-strategies.cjs').store(path.join(require('node:os').homedir(),'.sri-matsya-v6','saved-strategies.json'));const previews=new Map(),sessions=new Map(),paper=require('./v6-option-paper-capital.cjs');return http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
- try{const u=new URL(req.url,'http://localhost');if(u.pathname==='/api/saved'){
+ try{const u=new URL(req.url,'http://localhost');if(u.pathname==='/api/paper'){
+ res.setHeader('Content-Type','application/json');
+ if(req.method==='GET')return res.end(JSON.stringify([...sessions.values()].map(paper.snapshot)));
+ if(req.method!=='POST'||req.headers.origin!=='http://'+req.headers.host){res.writeHead(403);return res.end();}
+ try{let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>65536)throw Error('Body too large');}const d=JSON.parse(body);let p=sessions.get(d.id);
+ if(d.action==='start'){if(p)throw Error('Session already exists');const s=saved.list().find(x=>x.id===d.id);p=paper.start(s,{time:Date.now()/1000,entryCosts:d.entryCosts,usedMargin:d.usedMargin??null});sessions.set(d.id,p);}
+ else {if(!p)throw Error('Session not found');if(d.action==='pause')paper.pause(p);else if(d.action==='resume')paper.resume(p);else if(d.action==='reset'){if(p.status==='RUNNING'||d.confirm!==true)throw Error('Pause and confirm reset');sessions.delete(d.id);return res.end(JSON.stringify({reset:true}));}else throw Error('Unknown action');}
+ return res.end(JSON.stringify(paper.snapshot(p)));}catch(e){res.writeHead(400);return res.end(JSON.stringify({reason:e.message}));}
+ }
+ if(u.pathname==='/api/saved'){
  res.setHeader('Content-Type','application/json');
  if(req.method==='GET')return res.end(JSON.stringify(saved.list()));
  if(req.method!=='POST'||req.headers.origin!=='http://'+req.headers.host){res.writeHead(403);return res.end();}
  try{let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>65536)throw Error('Body too large');}const d=JSON.parse(body);let result;
  if(d.action==='save'){const p=previews.get(d.previewId);if(!p||Date.now()-p.time>300000)throw Error('Preview expired; preview again');result=saved.save({name:d.name,capital:d.capital,preview:p.result});previews.delete(d.previewId);}
  else if(d.action==='rename')result=saved.rename(d.id,d.name);
- else if(d.action==='delete')result=saved.remove(d.id);
+ else if(d.action==='delete'){if(sessions.has(d.id))throw Error('Reset paper session first');result=saved.remove(d.id);}
  else throw Error('Unknown action');return res.end(JSON.stringify(result));}catch(e){res.writeHead(400);return res.end(JSON.stringify({reason:e.message}));}
  }
  if(u.pathname==='/api/prepare'&&req.method==='POST'){
