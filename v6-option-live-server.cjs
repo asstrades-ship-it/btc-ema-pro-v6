@@ -53,7 +53,7 @@ function createServer(){const saved=require('./v6-option-saved-strategies.cjs').
  const current=sessions.get(d.id);
  if(!current||current.status!=='RUNNING'||current.time!==p.time||JSON.stringify(current.legs)!==JSON.stringify(p.legs)||current.adjustmentLedger?.history.length!==p.adjustmentLedger?.history.length)throw Error('Session changed; retry preview');
  const preview=require('./v6-option-paper-adjustment-preview.cjs').preview(current,result.legs,{time:Date.now()/1000,fees:d.fees,requestId:require('node:crypto').randomUUID()});
- return res.end(JSON.stringify({...preview,quotedLegs:result.legs,previewTime:Date.now()/1000,requiresRepricing:true}));
+ return res.end(JSON.stringify({...preview,quotedLegs:result.legs,previewTime:Date.now()/1000,requiresRepricing:true,positionSignature:JSON.stringify(current.legs),historyCount:current.adjustmentLedger?.history.length??0,sessionTime:current.time}));
  }else if(['adjust','partialExit','fullExit'].includes(d.action)){
  const exit=d.action!=='adjust';
  if(exit){
@@ -67,6 +67,10 @@ function createServer(){const saved=require('./v6-option-saved-strategies.cjs').
  if(result.status!=='PREVIEW_READY')throw Error(result.reason||'Adjustment pricing unavailable');
  const current=sessions.get(d.id);
  if(!current||current.status!=='RUNNING'||current.adjustmentLedger?.history.length!==p.adjustmentLedger?.history.length||current.time!==p.time)throw Error('Session changed; review adjustment again');
+ if(d.action==='adjust'&&d.expectedLegs!==undefined){
+ const signature=legs=>JSON.stringify(legs.map(l=>[l.symbol,l.side,l.lots,l.entryPrice,l.quantity,l.expiry??null]));
+ if(!Array.isArray(d.expectedLegs)||signature(result.legs)!==signature(d.expectedLegs)||d.expectedPosition!==JSON.stringify(current.legs)||d.expectedHistory!==(current.adjustmentLedger?.history.length??0)||d.expectedSessionTime!==current.time)throw Error('Price or position changed; refresh adjustment preview before confirming');
+ }
  if(exit){for(const l of result.legs){const old=current.legs.find(x=>x.symbol===l.symbol);if(!old||old.side===l.side||l.quantity>old.quantity+1e-12)throw Error('Exit would reverse position');}}
  p=require('./v6-option-paper-adjustment.cjs').apply(current,result.legs,{time:Date.now()/1000,fees:d.fees,requestId:d.requestId});sessions.set(d.id,p);
  }else if(d.action==='pause'||d.action==='resume'){p=JSON.parse(JSON.stringify(p));if(d.action==='pause')paper.pause(p);else paper.resume(p);sessions.set(d.id,p);}else if(d.action==='reset'){if(p.status==='RUNNING'||d.confirm!==true)throw Error('Pause and confirm reset');sessions.delete(d.id);return res.end(JSON.stringify({reset:true}));}else throw Error('Unknown action');}
