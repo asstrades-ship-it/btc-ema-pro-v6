@@ -1,0 +1,14 @@
+'use strict';
+const assert=require('node:assert/strict'),P=require('./v6-option-paper.cjs'),db={};
+const legs=[{id:'a',type:'call',side:'buy',strike:100,expiry:200,quantity:1,entryPrice:10}];
+const a=P.start(db,{id:'a',capital:100,legs,time:100,entryCosts:1});
+const b=P.start(db,{id:'b',capital:200,legs,time:100});
+legs[0].quantity=99;assert.equal(a.legs[0].quantity,1);
+P.pause(a);assert.equal(a.status,'PAUSED');P.resume(a);
+assert.equal(P.mark(a,{time:150,spot:110,marks:{a:15}}).net,4);
+assert.equal(a.equity,104);assert.equal(b.capital,200);
+assert.throws(()=>P.mark(a,{time:140,spot:110,marks:{a:15}}));
+assert.throws(()=>P.mark(a,{time:160,spot:110}));
+assert.equal(P.mark(a,{time:200,spot:130,settlements:{200:130}}).net,19);
+assert.equal(a.status,'CLOSED');assert.equal(b.status,'RUNNING');
+console.log('Paper portfolio isolation, pause/resume, valuation and expiry PASS');
