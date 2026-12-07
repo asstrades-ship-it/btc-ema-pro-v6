@@ -1,0 +1,15 @@
+'use strict';
+const assert=require('node:assert/strict'),{evaluate}=require('./v6-option-payoff.cjs');
+const leg=(id,type,side,strike,entryPrice,expiry=100)=>({id,type,side,strike,entryPrice,expiry,quantity:1});
+const spread=[leg('a','call','buy',100,10),leg('b','call','sell',120,4)];
+const calc=(spot)=>evaluate(spread,{time:100,spot,settlements:{100:spot},costs:1});
+assert.equal(calc(90).net,-7);
+assert.equal(calc(110).net,3);
+assert.equal(calc(140).net,13);
+const calendar=[spread[0],leg('c','call','sell',100,15,200)];
+const mixed=evaluate(calendar,{time:100,spot:110,settlements:{100:110},marks:{c:18}});
+assert.equal(mixed.realized,0);assert.equal(mixed.unrealized,-3);
+assert.throws(()=>evaluate(calendar,{time:100,spot:110,settlements:{100:110}}));
+assert.throws(()=>evaluate(spread,{time:100,spot:110}));
+assert.equal(calc(140).entryAuthorized,false);
+console.log('Option payoff, spread, multi-expiry and missing-data checks PASS');
