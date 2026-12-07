@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict'),P=require('./v6-option-portfolio-manager.cjs'),db={};
+for(let i=0;i<50;i++)P.create(db,{id:'s'+i,name:'Strategy '+i,capital:100,referencePrice:100});
+assert.throws(()=>P.create(db,{id:'s50',name:'Extra',capital:100,referencePrice:100}));
+P.apply(db,'s0',[{id:'a',symbol:'BTCUSD',side:'buy',quantity:1,price:100,fee:1}],100);
+P.apply(db,'s1',[{id:'a',symbol:'BTCUSD',side:'sell',quantity:1,price:100,fee:1}],100);
+assert.equal(P.value(db.strategies.s0,{BTCUSD:110}).net,9);
+assert.equal(P.value(db.strategies.s1,{BTCUSD:110}).net,-11);
+assert.equal(P.total(db,{BTCUSD:110}).net,-2);
+assert.equal(P.total(db,{}).net,null);
+console.log('50 strategy capacity and independent portfolio accounting PASS');
