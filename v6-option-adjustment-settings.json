@@ -1,0 +1,45 @@
+{
+  "maxSavedStrategies": 50,
+  "maxParallelPaperStrategies": 50,
+  "independentCapital": true,
+  "autoOrders": false,
+  "autoAdjustment": false,
+  "underlyingMoveAlertPercent": [
+    2,
+    3,
+    4,
+    5
+  ],
+  "referencePrice": "original entry underlying price",
+  "adjustments": [
+    "add_futures",
+    "add_option",
+    "add_prebuilt_strategy",
+    "average",
+    "reduce",
+    "close_leg",
+    "roll_strike",
+    "roll_expiry"
+  ],
+  "preserveOriginalFills": true,
+  "appendOnlyAdjustmentHistory": true,
+  "previewBeforeConfirm": true,
+  "compare": [
+    "netPnL",
+    "realizedPnL",
+    "unrealizedPnL",
+    "payoff",
+    "breakEven",
+    "margin",
+    "fees",
+    "funding",
+    "maximumLoss",
+    "liquidationRisk",
+    "hedgeCoverage"
+  ],
+  "requireFreshQuotes": true,
+  "requireRiskValidation": true,
+  "manualConfirmation": true,
+  "multiExpiry": true,
+  "researchOnly": true
+}
