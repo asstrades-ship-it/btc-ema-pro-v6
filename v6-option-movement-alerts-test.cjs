@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict'),{monitor}=require('./v6-option-movement-alerts.cjs');
+const p={id:'s1',capital:100,referencePrice:100};
+const run=(spot,net,time)=>monitor(p,{spot,net,time,quoteTime:time});
+assert.equal(run(103,-2,100).events.length,3);
+assert.equal(run(103,-2,100).events.length,0);
+assert.equal(run(104,-3,101).events.length,2);
+assert.equal(run(101,0,102).events.length,0);
+assert.equal(run(98,0,103).events.length,1);
+assert.equal(monitor(p,{spot:100,net:0,time:200,quoteTime:100}).status,'WAIT_DATA');
+console.log('Movement threshold and duplicate checks PASS');
