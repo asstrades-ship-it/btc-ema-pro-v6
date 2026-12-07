@@ -1,0 +1,70 @@
+{
+  "enabled": true,
+  "researchOnly": true,
+  "autoOrders": false,
+  "autoAdjustment": false,
+  "scope": "each saved running strategy",
+  "maxStrategies": 50,
+  "reviewIntervalSeconds": 300,
+  "reviewOnSave": true,
+  "reviewOnAdjustment": true,
+  "states": [
+    "HOLD",
+    "ADJUST",
+    "EXIT",
+    "WAIT"
+  ],
+  "inputs": [
+    "WMA",
+    "EMA",
+    "VWAP",
+    "MTF trend",
+    "CPR",
+    "FIB",
+    "ORB",
+    "4H OHLC",
+    "OI",
+    "PCR",
+    "max pain",
+    "strike shifting",
+    "five minute premium change",
+    "IV",
+    "delta",
+    "gamma",
+    "theta",
+    "vega",
+    "expiry time",
+    "net PnL",
+    "break even",
+    "margin",
+    "liquidation risk",
+    "hedge coverage"
+  ],
+  "movementThresholds": [
+    2,
+    3,
+    4,
+    5
+  ],
+  "requireUserRiskLimits": true,
+  "missingOrStaleData": "WAIT",
+  "exitRiskBreachPriority": true,
+  "holdRequiresVerifiedRisk": true,
+  "adjustmentRequiresBeforeAfterComparison": true,
+  "outputs": [
+    "status",
+    "reasons",
+    "dataTimestamp",
+    "riskBreaches",
+    "candidateAdjustments",
+    "beforeAfterPayoff",
+    "missingData"
+  ],
+  "manualConfirmation": true,
+  "delivery": [
+    "dashboard",
+    "telegram",
+    "mobile"
+  ],
+  "duplicatePrevention": true
+}
