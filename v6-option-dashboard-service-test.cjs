@@ -1,0 +1,4 @@
+const assert=require('node:assert/strict'),P=require('./v6-option-portfolio-manager.cjs'),{dashboard}=require('./v6-option-dashboard-service.cjs');
+const db={};P.create(db,{id:'a',name:'Test',capital:100,referencePrice:100});P.apply(db,'a',[{id:'1',symbol:'BTCUSD',side:'buy',quantity:1,price:100}],100);
+const input={a:{time:101,spot:103,marks:{BTCUSD:103},riskVerified:true,marginPercent:20,hedgeGap:false,liquidationRisk:false,marketMovePercent:3,indicatorsComplete:true,limits:{maxLossPercent:10,reviewLossPercent:5,maxMarginPercent:80}}};
+const r=dashboard(db,input,101);assert.equal(r.net,3);assert.equal(r.rows[0].advice.status,'ADJUST');assert.ok(r.rows[0].events.length);assert.equal(dashboard(db,input,101).rows[0].events.length,0);assert.equal(dashboard(db,input,200).net,null);console.log('Dashboard service integration PASS');
