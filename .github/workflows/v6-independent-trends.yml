@@ -1,0 +1,23 @@
+name: V6 Independent Trend Research
+on:
+  push:
+    branches: [v6-pure-30day-research]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check wma15-independent-trends.cjs
+          node wma15-independent-trends.cjs | tee independent-report.jsonl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: independent-trend-report
+          path: independent-report.jsonl
