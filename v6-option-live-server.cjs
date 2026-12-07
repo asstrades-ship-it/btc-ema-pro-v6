@@ -18,12 +18,22 @@ async function market(asset){
  history.set(asset,h.slice(-200000));cache.set(asset,{time:Date.now()/1000,data});return data;})();
  pending.set(asset,job);try{return await job;}finally{pending.delete(asset);}
 }
-function createServer(){return http.createServer(async(req,res)=>{
+function createServer(){const saved=require('./v6-option-saved-strategies.cjs').store(path.join(require('node:os').homedir(),'.sri-matsya-v6','saved-strategies.json'));const previews=new Map();return http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
- try{const u=new URL(req.url,'http://localhost');if(u.pathname==='/api/prepare'&&req.method==='POST'){
+ try{const u=new URL(req.url,'http://localhost');if(u.pathname==='/api/saved'){
+ res.setHeader('Content-Type','application/json');
+ if(req.method==='GET')return res.end(JSON.stringify(saved.list()));
+ if(req.method!=='POST'||req.headers.origin!=='http://'+req.headers.host){res.writeHead(403);return res.end();}
+ try{let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>65536)throw Error('Body too large');}const d=JSON.parse(body);let result;
+ if(d.action==='save'){const p=previews.get(d.previewId);if(!p||Date.now()-p.time>300000)throw Error('Preview expired; preview again');result=saved.save({name:d.name,capital:d.capital,preview:p.result});previews.delete(d.previewId);}
+ else if(d.action==='rename')result=saved.rename(d.id,d.name);
+ else if(d.action==='delete')result=saved.remove(d.id);
+ else throw Error('Unknown action');return res.end(JSON.stringify(result));}catch(e){res.writeHead(400);return res.end(JSON.stringify({reason:e.message}));}
+ }
+ if(u.pathname==='/api/prepare'&&req.method==='POST'){
  if(req.headers.origin&&req.headers.origin!=='http://'+req.headers.host){res.writeHead(403);return res.end();}
  let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>65536){res.writeHead(413);return res.end();}}
- try{const d=JSON.parse(body);if(!Array.isArray(d.selections)||d.selections.length<1||d.selections.length>20)throw Error('Preview supports 1–20 legs per request');const result=await prepare({name:'CUSTOM',selections:d.selections});res.setHeader('Content-Type','application/json');return res.end(JSON.stringify({...result,risk:result.status==='PREVIEW_READY'?risk(result.legs):null,netRisk:result.status==='PREVIEW_READY'?await netPreview(result):null}));}catch(e){res.writeHead(400,{'Content-Type':'application/json'});return res.end(JSON.stringify({status:'WAIT_DATA',reason:String(e.message),researchOnly:true,autoOrders:false}));}
+ try{const d=JSON.parse(body);if(!Array.isArray(d.selections)||d.selections.length<1||d.selections.length>20)throw Error('Preview supports 1–20 legs per request');const result=await prepare({name:'CUSTOM',selections:d.selections});res.setHeader('Content-Type','application/json');let previewId=null;if(result.status==='PREVIEW_READY'){previewId=require('node:crypto').randomUUID();for(const [k,p] of previews)if(Date.now()-p.time>300000)previews.delete(k);if(previews.size>=100)previews.delete(previews.keys().next().value);previews.set(previewId,{time:Date.now(),result});}return res.end(JSON.stringify({...result,previewId,risk:result.status==='PREVIEW_READY'?risk(result.legs):null,netRisk:result.status==='PREVIEW_READY'?await netPreview(result):null}));}catch(e){res.writeHead(400,{'Content-Type':'application/json'});return res.end(JSON.stringify({status:'WAIT_DATA',reason:String(e.message),researchOnly:true,autoOrders:false}));}
  }
  if(req.method!=='GET'){res.writeHead(405);return res.end();}
  if(u.pathname==='/'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(fs.readFileSync(path.join(__dirname,'v6-options-dashboard.html')));}
