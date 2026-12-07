@@ -39,6 +39,14 @@ function createServer(){const saved=require('./v6-option-saved-strategies.cjs').
  const notify=require('./v6-option-notification.cjs');let budget=5;
  for(const row of rows){if(row.valuationStatus!=='ESTIMATE'||budget<=0)continue;
  const p=sessions.get(row.id);if(!p||p.status!=='RUNNING')continue;
+ const advice=row.advice;
+ const adviceKey=JSON.stringify([advice?.status,advice?.reasons??[]]);
+ if(advice?.status==='WAIT'){if(p.telegramAdviceKey){sessions.set(p.id,{...p,telegramAdviceKey:null});}}
+ else if(['ADJUST','EXIT'].includes(advice?.status)&&p.telegramAdviceKey!==adviceKey&&budget>0){
+ budget--;const message=['SRI MATSYA V6 OPTIONS | PAPER ONLY','Strategy: '+p.id,'Review: '+advice.status,...(advice.reasons??[]),'No automatic orders'].join('\n');
+ const delivery=await notify.deliver(message);const current=sessions.get(p.id);
+ if(delivery.status==='DELIVERED'&&current?.time===p.time&&current.status==='RUNNING')sessions.set(p.id,{...current,telegramAdviceKey:adviceKey});
+ }
  const key=e=>JSON.stringify([e.key,e.threshold,e.time]);
  const sent=new Set(p.telegramDelivered??[]);
  for(const e of p.paperMovement?.history??[]){if(budget<=0)break;if(sent.has(key(e))||Date.now()/1000-e.time>300)continue;
