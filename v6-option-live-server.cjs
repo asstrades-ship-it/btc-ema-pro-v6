@@ -1,0 +1,26 @@
+'use strict';
+const http=require('node:http');
+const fs=require('node:fs');
+const path=require('node:path');
+const {loadMarket}=require('./v6-option-market-feed.cjs');
+const assets=['BTC','ETH','XAUT'],cache=new Map(),history=new Map(),pending=new Map();
+async function market(asset){
+ const now=Date.now()/1000,old=cache.get(asset);
+ if(old&&now-old.time<5)return old.data;
+ if(pending.has(asset))return pending.get(asset);
+ const job=(async()=>{const h=(history.get(asset)||[]).filter(q=>q.time>=now-370);
+ const data=await loadMarket(asset,{history:h});
+ if(data.status==='READY'){const seen=new Set(h.map(q=>q.symbol+':'+q.time));for(const q of data.quotes){const k=q.symbol+':'+q.time;if(!seen.has(k)){h.push(q);seen.add(k);}}}
+ history.set(asset,h.slice(-200000));cache.set(asset,{time:Date.now()/1000,data});return data;})();
+ pending.set(asset,job);try{return await job;}finally{pending.delete(asset);}
+}
+function createServer(){return http.createServer(async(req,res)=>{
+ res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
+ try{const u=new URL(req.url,'http://localhost');if(req.method!=='GET'){res.writeHead(405);return res.end();}
+ if(u.pathname==='/'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(fs.readFileSync(path.join(__dirname,'v6-options-dashboard.html')));}
+ if(u.pathname==='/api/market'){const asset=u.searchParams.get('asset');if(!assets.includes(asset)){res.writeHead(400);return res.end('Invalid market');}res.setHeader('Content-Type','application/json');return res.end(JSON.stringify(await market(asset)));}
+ res.writeHead(404);res.end('Not found');
+ }catch(e){res.writeHead(503,{'Content-Type':'application/json'});res.end(JSON.stringify({status:'WAIT_DATA',researchOnly:true,autoOrders:false}));}
+ });}
+if(require.main===module)createServer().listen(8767,'127.0.0.1',()=>console.log('Options research server http://127.0.0.1:8767'));
+module.exports={createServer};
