@@ -19,7 +19,13 @@ jobs:
           node --check wma15-30day-backtest.cjs
           node wma15-30day-backtest.cjs > report.json
           node -e 'const r=require("./report.json");console.log(JSON.stringify({...r,markets:Object.fromEntries(Object.entries(r.markets).map(([k,{trades,...v}])=>[k,v]))},null,2))'
+      - name: Independent trend comparison
+        run: |
+          node --check wma15-trend-backtest.cjs
+          node wma15-trend-backtest.cjs | tee trend-report.jsonl
       - uses: actions/upload-artifact@v4
         with:
           name: v6-pure-30day-report
-          path: report.json
+          path: |
+            report.json
+            trend-report.jsonl
