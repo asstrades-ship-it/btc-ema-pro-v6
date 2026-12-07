@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>V6 Options Push Setup</title><style>body{background:#101827;color:#e5e7eb;font:16px system-ui;max-width:650px;margin:24px auto;padding:16px}input,textarea,button{box-sizing:border-box;width:100%;padding:12px;margin:8px 0;font:inherit}textarea{height:160px}button{background:#164e63;color:white;border:0;border-radius:8px}</style><h1>V6 Options Paper Push</h1><p>Use HTTPS. Enter only the public VAPID key. Keep the private key on the server.</p><input id="key" placeholder="Public VAPID key"><button id="start">Enable options notifications</button><p id="status" role="status"></p><textarea id="out" readonly placeholder="Private subscription JSON — copy to your own server configuration only"></textarea><button id="copy">Copy subscription</button><button id="stop">Disable options notifications</button><script>
+const el=id=>document.getElementById(id),say=s=>el('status').textContent=s;
+const scope='./v6-options-push.html';
+el('start').onclick=async()=>{try{
+if(!isSecureContext||!('serviceWorker' in navigator)||!('PushManager' in window))throw Error('HTTPS and browser push support required');
+const k=el('key').value.trim();if(!/^[A-Za-z0-9_-]{87}$/.test(k))throw Error('Invalid public VAPID key');
+const bytes=Uint8Array.from(atob(k.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));if(bytes.length!==65||bytes[0]!==4)throw Error('Invalid key');
+if(await Notification.requestPermission()!=='granted')throw Error('Notification permission not granted');
+const reg=await navigator.serviceWorker.register('./v6-options-push-sw.js',{scope});
+let sub=await reg.pushManager.getSubscription();
+if(sub&&String(new Uint8Array(sub.options.applicationServerKey))!==String(bytes)){await sub.unsubscribe();sub=null;}
+sub=sub||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});el('out').value=JSON.stringify(sub);say('Subscribed. Server delivery configuration still required.');
+}catch(e){say(e.message);}};
+el('copy').onclick=async()=>{try{if(!el('out').value)throw Error('No subscription');await navigator.clipboard.writeText(el('out').value);say('Copied');}catch(e){say(e.message);}};
+el('stop').onclick=async()=>{try{const reg=await navigator.serviceWorker.getRegistration(new URL(scope,location.href));if(reg&&reg.scope===new URL(scope,location.href).href){const s=await reg.pushManager.getSubscription();if(s)await s.unsubscribe();await reg.unregister();}el('out').value='';say('Options subscription disabled');}catch(e){say(e.message);}};
+</script></html>
