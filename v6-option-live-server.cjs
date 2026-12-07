@@ -23,12 +23,8 @@ function persistentSessions(file){
  function commit(next){fs.mkdirSync(path.dirname(file),{recursive:true});const tmp=file+'.'+require('node:crypto').randomUUID()+'.tmp';try{fs.writeFileSync(tmp,JSON.stringify([...next.values()]),{flag:'wx',mode:0o600});fs.renameSync(tmp,file);}finally{if(fs.existsSync(tmp))fs.unlinkSync(tmp);}map.clear();for(const [k,v] of next)map.set(k,v);}
  return {get:id=>map.get(id),has:id=>map.has(id),values:()=>map.values(),set(id,p){const next=new Map(map);next.set(id,p);if(next.size>50)throw Error('Session limit');commit(next);},delete(id){const next=new Map(map);next.delete(id);commit(next);}};
 }
-function createServer(){const saved=require('./v6-option-saved-strategies.cjs').store(path.join(require('node:os').homedir(),'.sri-matsya-v6','saved-strategies.json'));const previews=new Map(),sessions=persistentSessions(path.join(require('node:os').homedir(),'.sri-matsya-v6','paper-sessions.json')),paper=require('./v6-option-paper-capital.cjs');return http.createServer(async(req,res)=>{
- res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
- try{const u=new URL(req.url,'http://localhost');if(u.pathname==='/api/paper'){
- res.setHeader('Content-Type','application/json');
- if(req.method==='GET'){
- const rows=await Promise.all([...sessions.values()].map(async p=>{
+function createServer(){const saved=require('./v6-option-saved-strategies.cjs').store(path.join(require('node:os').homedir(),'.sri-matsya-v6','saved-strategies.json'));const previews=new Map(),sessions=persistentSessions(path.join(require('node:os').homedir(),'.sri-matsya-v6','paper-sessions.json')),paper=require('./v6-option-paper-capital.cjs');let scanning=null;
+ function scan(){if(scanning)return scanning;scanning=(async()=>{ const rows=await Promise.all([...sessions.values()].map(async p=>{
  if(p.status!=='RUNNING')return {...paper.snapshot(p),riskLimits:p.riskLimits??null,valuationStatus:p.status};
  try{const asset=p.legs[0].symbol.match(/BTC|ETH|XAUT/)[0],m=await market(asset),now=Date.now()/1000,f=m.futures;
  const fresh=q=>q&&Number.isFinite(q.time)&&q.time<=now&&now-q.time<=30&&Number.isFinite(q.mark)&&q.mark>=0;
@@ -38,7 +34,13 @@ function createServer(){const saved=require('./v6-option-saved-strategies.cjs').
  const next=paper.mark(p,{time:now,spot:f.mark,futuresMark:f.mark,marks,costs:0},{usedMargin:p.usedMargin});const movement=require('./v6-option-paper-movement.cjs').monitor(next,{spot:f.mark,quoteTime:f.time,marks:Object.fromEntries(m.quotes.map(q=>[q.symbol,q])),now});if(movement.status==='READY')next.paperMovement=movement.state;
  sessions.set(p.id,next);return {...paper.snapshot(next),riskLimits:next.riskLimits??null,advice:require('./v6-option-paper-advisor.cjs').review(next,paper.snapshot(next),{now,valuationTime:now,limits:next.riskLimits}),valuationStatus:'ESTIMATE',valuationTime:now,feeAssumption:'Recorded entry and adjustment charges only; excludes unrecorded exit fees and funding'};
  }catch(e){return {...paper.snapshot(p),riskLimits:p.riskLimits??null,advice:{status:'WAIT',reasons:['Fresh valuation unavailable']},net:null,equity:null,available:null,realizedGross:null,unrealizedGross:null,returnPercent:null,valuationStatus:'WAIT_DATA',reason:e.message};}
- }));return res.end(JSON.stringify(rows));}
+ }));return rows;})().finally(()=>{scanning=null;});return scanning;}
+ const server=http.createServer(async(req,res)=>{
+ res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
+ try{const u=new URL(req.url,'http://localhost');if(u.pathname==='/api/paper'){
+ res.setHeader('Content-Type','application/json');
+ if(req.method==='GET'){
+ const rows=await scan();return res.end(JSON.stringify(rows));}
  if(req.method!=='POST'||req.headers.origin!=='http://'+req.headers.host){res.writeHead(403);return res.end();}
  try{let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>65536)throw Error('Body too large');}const d=JSON.parse(body);let p=sessions.get(d.id);
  if(d.action==='start'){if(p)throw Error('Session already exists');const s=saved.list().find(x=>x.id===d.id);p=paper.start(s,{time:Date.now()/1000,entryCosts:d.entryCosts,usedMargin:d.usedMargin??null});sessions.set(d.id,p);}
@@ -96,6 +98,8 @@ function createServer(){const saved=require('./v6-option-saved-strategies.cjs').
  if(u.pathname==='/api/market'){const asset=u.searchParams.get('asset');if(!assets.includes(asset)){res.writeHead(400);return res.end('Invalid market');}res.setHeader('Content-Type','application/json');return res.end(JSON.stringify(await market(asset)));}
  res.writeHead(404);res.end('Not found');
  }catch(e){res.writeHead(503,{'Content-Type':'application/json'});res.end(JSON.stringify({status:'WAIT_DATA',researchOnly:true,autoOrders:false}));}
- });}
+ });
+ let timer=null;const tick=async()=>{try{await scan();}catch(e){console.error('Paper scan:',e.message);}};
+ server.on('listening',()=>{timer=setInterval(tick,15000);timer.unref();void tick();});server.on('close',()=>clearInterval(timer));return server;}
 if(require.main===module)createServer().listen(8767,'127.0.0.1',()=>console.log('Options research server http://127.0.0.1:8767'));
 module.exports={createServer,persistentSessions};
