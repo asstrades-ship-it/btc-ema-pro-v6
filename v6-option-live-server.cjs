@@ -41,12 +41,20 @@ function createServer(){const saved=require('./v6-option-saved-strategies.cjs').
  if(req.method!=='POST'||req.headers.origin!=='http://'+req.headers.host){res.writeHead(403);return res.end();}
  try{let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>65536)throw Error('Body too large');}const d=JSON.parse(body);let p=sessions.get(d.id);
  if(d.action==='start'){if(p)throw Error('Session already exists');const s=saved.list().find(x=>x.id===d.id);p=paper.start(s,{time:Date.now()/1000,entryCosts:d.entryCosts,usedMargin:d.usedMargin??null});sessions.set(d.id,p);}
- else {if(!p)throw Error('Session not found');if(d.action==='adjust'){
+ else {if(!p)throw Error('Session not found');if(['adjust','partialExit','fullExit'].includes(d.action)){
+ const exit=d.action!=='adjust';
+ if(exit){
+ if(new Set(p.legs.map(l=>l.symbol)).size!==p.legs.length)throw Error('Duplicate original contracts require netting before exit');
+ const targets=d.action==='fullExit'?p.legs:p.legs.filter(l=>l.symbol===d.symbol);
+ if(!targets.length)throw Error('No matching open position');
+ d.selections=targets.map(l=>{const lots=d.action==='fullExit'?l.lots:d.lots;if(!Number.isSafeInteger(lots)||lots<=0||lots>l.lots)throw Error('Exit exceeds open lots');return {symbol:l.symbol,lots,side:l.side==='buy'?'sell':'buy',mode:'AUTO'};});
+ }
  if(p.status!=='RUNNING'||d.confirm!==true||!Array.isArray(d.selections)||d.selections.length<1||d.selections.length>20||!Number.isFinite(d.fees)||d.fees<0||typeof d.requestId!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(d.requestId))throw Error('Invalid confirmed paper adjustment');
  const result=await prepare({name:'CUSTOM',selections:d.selections});
  if(result.status!=='PREVIEW_READY')throw Error(result.reason||'Adjustment pricing unavailable');
  const current=sessions.get(d.id);
  if(!current||current.status!=='RUNNING'||current.adjustmentLedger?.history.length!==p.adjustmentLedger?.history.length||current.time!==p.time)throw Error('Session changed; review adjustment again');
+ if(exit){for(const l of result.legs){const old=current.legs.find(x=>x.symbol===l.symbol);if(!old||old.side===l.side||l.quantity>old.quantity+1e-12)throw Error('Exit would reverse position');}}
  p=require('./v6-option-paper-adjustment.cjs').apply(current,result.legs,{time:Date.now()/1000,fees:d.fees,requestId:d.requestId});sessions.set(d.id,p);
  }else if(d.action==='pause'||d.action==='resume'){p=JSON.parse(JSON.stringify(p));if(d.action==='pause')paper.pause(p);else paper.resume(p);sessions.set(d.id,p);}else if(d.action==='reset'){if(p.status==='RUNNING'||d.confirm!==true)throw Error('Pause and confirm reset');sessions.delete(d.id);return res.end(JSON.stringify({reset:true}));}else throw Error('Unknown action');}
  return res.end(JSON.stringify(paper.snapshot(p)));}catch(e){res.writeHead(400);return res.end(JSON.stringify({reason:e.message}));}
