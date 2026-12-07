@@ -46,6 +46,14 @@ function createServer(){const saved=require('./v6-option-saved-strategies.cjs').
  const {reviewLossPercent,maxLossPercent,maxMarginPercent}=d;
  if(p.status==='CLOSED'||![reviewLossPercent,maxLossPercent,maxMarginPercent].every(Number.isFinite)||reviewLossPercent<=0||maxLossPercent<=reviewLossPercent||maxMarginPercent<=0||maxMarginPercent>100)throw Error('Invalid paper risk limits');
  p={...p,riskLimits:{reviewLossPercent,maxLossPercent,maxMarginPercent}};sessions.set(d.id,p);
+  }else if(d.action==='previewAdjustment'){
+ if(p.status!=='RUNNING'||!Array.isArray(d.selections)||d.selections.length<1||d.selections.length>20||!Number.isFinite(d.fees)||d.fees<0)throw Error('Invalid adjustment preview');
+ const result=await prepare({name:'CUSTOM',selections:d.selections});
+ if(result.status!=='PREVIEW_READY')throw Error(result.reason||'Preview pricing unavailable');
+ const current=sessions.get(d.id);
+ if(!current||current.status!=='RUNNING'||current.time!==p.time||JSON.stringify(current.legs)!==JSON.stringify(p.legs)||current.adjustmentLedger?.history.length!==p.adjustmentLedger?.history.length)throw Error('Session changed; retry preview');
+ const preview=require('./v6-option-paper-adjustment-preview.cjs').preview(current,result.legs,{time:Date.now()/1000,fees:d.fees,requestId:require('node:crypto').randomUUID()});
+ return res.end(JSON.stringify({...preview,quotedLegs:result.legs,previewTime:Date.now()/1000,requiresRepricing:true}));
  }else if(['adjust','partialExit','fullExit'].includes(d.action)){
  const exit=d.action!=='adjust';
  if(exit){
