@@ -84,7 +84,12 @@ function createServer(){const saved=require('./v6-option-saved-strategies.cjs').
  const {reviewLossPercent,maxLossPercent,maxMarginPercent}=d;
  if(p.status==='CLOSED'||![reviewLossPercent,maxLossPercent,maxMarginPercent].every(Number.isFinite)||reviewLossPercent<=0||maxLossPercent<=reviewLossPercent||maxMarginPercent<=0||maxMarginPercent>100)throw Error('Invalid paper risk limits');
  p={...p,riskLimits:{reviewLossPercent,maxLossPercent,maxMarginPercent}};sessions.set(d.id,p);
-    }else if(d.action==='autoHedges'){
+     }else if(d.action==='expiryScenarios'){
+ if(p.status!=='RUNNING'||!p.legs.length||!Array.isArray(d.scenarios)||!d.scenarios.length||d.scenarios.length>100||d.scenarios.some(s=>!Number.isFinite(s.time)||s.time<p.lastTime))throw Error('Running session and future hypothetical scenarios required');
+ const result=require('./v6-option-multi-expiry.cjs').timeline(p.legs,d.scenarios);
+ const offset=(p.adjustmentLedger?.realizedGross??0)-(p.adjustmentLedger?.fees??0)-p.entryCosts;
+ return res.end(JSON.stringify({...result,recordedOffset:offset,rows:result.rows.map(row=>({...row,netIncludingRecordedCosts:row.net+offset})),assumption:result.assumption+'; scenario costs are additional to recorded entry and adjustment charges. No margin or liquidation simulation.'}));
+ }else if(d.action==='autoHedges'){
  if(p.status!=='RUNNING'||!p.legs.length)throw Error('Running paper session required');
  const asset=p.legs[0].symbol.match(/BTC|ETH|XAUT/)[0],m=await market(asset),current=sessions.get(d.id);
  if(!current||current.status!=='RUNNING'||current.time!==p.time||JSON.stringify(current.legs)!==JSON.stringify(p.legs))throw Error('Session changed; retry');
