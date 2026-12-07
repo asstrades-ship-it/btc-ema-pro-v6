@@ -56,6 +56,20 @@ function createServer(){const saved=require('./v6-option-saved-strategies.cjs').
  }
  }
  }
+ if(process.env.V6_OPTIONS_VAPID_PUBLIC_KEY&&process.env.V6_OPTIONS_VAPID_PRIVATE_KEY&&process.env.V6_OPTIONS_WEB_PUSH_SUBSCRIPTION){
+ const push=require('./v6-option-mobile-push.cjs'),notify=require('./v6-option-notification.cjs');let budget=5;
+ for(const row of rows){if(row.valuationStatus!=='ESTIMATE'||budget<=0)continue;
+ const p=sessions.get(row.id);if(!p||p.status!=='RUNNING')continue;
+ const save=patch=>{const current=sessions.get(p.id);if(current?.time===p.time&&current.status==='RUNNING')sessions.set(p.id,{...current,...patch});};
+ const advice=row.advice,k=JSON.stringify([advice?.status,advice?.reasons??[]]);
+ if(advice?.status==='WAIT'&&p.pushAdviceKey)save({pushAdviceKey:null});
+ if(['ADJUST','EXIT'].includes(advice?.status)&&p.pushAdviceKey!==k){budget--;const d=await push.deliver(['Paper strategy: '+p.id,'Review: '+advice.status,...(advice.reasons??[]),'No automatic orders'].join('\n'));if(d.status==='DELIVERED')save({pushAdviceKey:k});}
+ const sent=new Set(p.pushDelivered??[]);
+ for(const e of p.paperMovement?.history??[]){if(budget<=0)break;const id=JSON.stringify([e.key,e.threshold,e.time]);if(sent.has(id)||!Number.isFinite(e.time)||Date.now()/1000-e.time>300)continue;
+ budget--;const d=await push.deliver(notify.format(p.id,e));if(d.status!=='DELIVERED')break;sent.add(id);save({pushDelivered:[...sent].slice(-200)});
+ }
+ }
+ }
  return rows;})().finally(()=>{scanning=null;});return scanning;}
  const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
