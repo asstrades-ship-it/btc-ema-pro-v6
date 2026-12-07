@@ -24,14 +24,14 @@ function run(rows,start,end,qty,mode){
  const weeks=Array.from({length:5},()=>({trades:0,wins:0,gross:0,fees:0,net:0}));
  const daily={};
  const day=t=>new Date((t+19800)*1000).toISOString().slice(0,10);
- const bucket=t=>daily[day(t)]??=( {long:0,short:0,closed:0,net:0} );
+ const bucket=t=>daily[day(t)]??=( {long:0,short:0,closed:0,net:0,wins:0,losses:0,breakeven:0,profit:0,loss:0} );
  let pos=null,equity=0,peak=0,drawdown=0,blocked=0;
  for(let i=warm;i<rows.length;i++){
  const p=rows[i].close,t=rows[i].time+STEP,prev=rows[i-1].close;
  const line=mode==='EMA'?e21[i]:w(i,12), prior=mode==='EMA'?e21[i-1]:w(i-1,12);
  const side=p>line&&prev<=prior?1:p<line&&prev>=prior?-1:0;
  if(!side||pos?.side===side)continue;
- if(pos){const gross=(p-pos.price)*pos.side*qty*85,fees=(p+pos.price)*qty*.0005*1.18*85,net=gross-fees,b=weeks[Math.min(4,Math.floor((t-start-1)/(7*DAY)))];bucket(t).closed++;bucket(t).net+=net;b.trades++;b.wins+=net>0?1:0;b.gross+=gross;b.fees+=fees;b.net+=net;equity+=net;peak=Math.max(peak,equity);drawdown=Math.max(drawdown,peak-equity);pos=null;}
+ if(pos){const gross=(p-pos.price)*pos.side*qty*85,fees=(p+pos.price)*qty*.0005*1.18*85,net=gross-fees,b=weeks[Math.min(4,Math.floor((t-start-1)/(7*DAY)))];bucket(t).closed++;bucket(t).net+=net;const d=bucket(t);if(net>0){d.wins++;d.profit+=net;}else if(net<0){d.losses++;d.loss-=net;}else d.breakeven++;b.trades++;b.wins+=net>0?1:0;b.gross+=gross;b.fees+=fees;b.net+=net;equity+=net;peak=Math.max(peak,equity);drawdown=Math.max(drawdown,peak-equity);pos=null;}
  const m=w(i,144),fast=w(i,12);
  const wt=Math.sign(fast-m);
  const et=e21[i]>e50[i]&&e50[i]>e200[i]?1:e21[i]<e50[i]&&e50[i]<e200[i]?-1:0;
