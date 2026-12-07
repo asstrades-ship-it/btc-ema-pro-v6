@@ -13,3 +13,8 @@ assert.equal(c.history.length,4);
 const d=adjust(c,[f('6','buy',1,5,'C-BTC-60000-081226'),f('7','buy',1,6,'C-BTC-60000-091226')],104);
 assert.equal(Object.keys(d.positions).length,3);
 console.log('Adjustment ledger, average, reversal, duplicate and expiry isolation PASS');
+
+const gold=adjust({},[f('g1','buy',2,2000,'XAUTUSD'),f('g2','buy',1,1970,'XAUTUSD'),f('g3','sell',1,20,'P-XAUT-2000-311226')],105);
+assert.equal(gold.positions.XAUTUSD.average,1990);
+assert.equal(gold.positions['P-XAUT-2000-311226'].quantity,-1);
+console.log('Gold adjustment checks PASS');
