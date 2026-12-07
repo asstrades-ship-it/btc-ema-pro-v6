@@ -18,7 +18,12 @@ async function market(asset){
  history.set(asset,h.slice(-200000));cache.set(asset,{time:Date.now()/1000,data});return data;})();
  pending.set(asset,job);try{return await job;}finally{pending.delete(asset);}
 }
-function createServer(){const saved=require('./v6-option-saved-strategies.cjs').store(path.join(require('node:os').homedir(),'.sri-matsya-v6','saved-strategies.json'));const previews=new Map(),sessions=new Map(),paper=require('./v6-option-paper-capital.cjs');return http.createServer(async(req,res)=>{
+function persistentSessions(file){
+ const map=new Map();try{const rows=JSON.parse(fs.readFileSync(file,'utf8'));if(!Array.isArray(rows)||rows.length>50)throw Error('Invalid paper storage');for(const p of rows){if(!p||typeof p.id!=='string'||map.has(p.id)||p.researchOnly!==true||p.autoOrders!==false||!['RUNNING','PAUSED','CLOSED'].includes(p.status)||!Array.isArray(p.legs)||!Number.isFinite(p.capital)||p.capital<=0)throw Error('Invalid paper session');map.set(p.id,p);}}catch(e){if(e.code!=='ENOENT')throw e;}
+ function commit(next){fs.mkdirSync(path.dirname(file),{recursive:true});const tmp=file+'.'+require('node:crypto').randomUUID()+'.tmp';try{fs.writeFileSync(tmp,JSON.stringify([...next.values()]),{flag:'wx',mode:0o600});fs.renameSync(tmp,file);}finally{if(fs.existsSync(tmp))fs.unlinkSync(tmp);}map.clear();for(const [k,v] of next)map.set(k,v);}
+ return {get:id=>map.get(id),has:id=>map.has(id),values:()=>map.values(),set(id,p){const next=new Map(map);next.set(id,p);if(next.size>50)throw Error('Session limit');commit(next);},delete(id){const next=new Map(map);next.delete(id);commit(next);}};
+}
+function createServer(){const saved=require('./v6-option-saved-strategies.cjs').store(path.join(require('node:os').homedir(),'.sri-matsya-v6','saved-strategies.json'));const previews=new Map(),sessions=persistentSessions(path.join(require('node:os').homedir(),'.sri-matsya-v6','paper-sessions.json')),paper=require('./v6-option-paper-capital.cjs');return http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
  try{const u=new URL(req.url,'http://localhost');if(u.pathname==='/api/paper'){
  res.setHeader('Content-Type','application/json');
@@ -36,7 +41,7 @@ function createServer(){const saved=require('./v6-option-saved-strategies.cjs').
  if(req.method!=='POST'||req.headers.origin!=='http://'+req.headers.host){res.writeHead(403);return res.end();}
  try{let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>65536)throw Error('Body too large');}const d=JSON.parse(body);let p=sessions.get(d.id);
  if(d.action==='start'){if(p)throw Error('Session already exists');const s=saved.list().find(x=>x.id===d.id);p=paper.start(s,{time:Date.now()/1000,entryCosts:d.entryCosts,usedMargin:d.usedMargin??null});sessions.set(d.id,p);}
- else {if(!p)throw Error('Session not found');if(d.action==='pause')paper.pause(p);else if(d.action==='resume')paper.resume(p);else if(d.action==='reset'){if(p.status==='RUNNING'||d.confirm!==true)throw Error('Pause and confirm reset');sessions.delete(d.id);return res.end(JSON.stringify({reset:true}));}else throw Error('Unknown action');}
+ else {if(!p)throw Error('Session not found');if(d.action==='pause'||d.action==='resume'){p=JSON.parse(JSON.stringify(p));if(d.action==='pause')paper.pause(p);else paper.resume(p);sessions.set(d.id,p);}else if(d.action==='reset'){if(p.status==='RUNNING'||d.confirm!==true)throw Error('Pause and confirm reset');sessions.delete(d.id);return res.end(JSON.stringify({reset:true}));}else throw Error('Unknown action');}
  return res.end(JSON.stringify(paper.snapshot(p)));}catch(e){res.writeHead(400);return res.end(JSON.stringify({reason:e.message}));}
  }
  if(u.pathname==='/api/saved'){
@@ -61,4 +66,4 @@ function createServer(){const saved=require('./v6-option-saved-strategies.cjs').
  }catch(e){res.writeHead(503,{'Content-Type':'application/json'});res.end(JSON.stringify({status:'WAIT_DATA',researchOnly:true,autoOrders:false}));}
  });}
 if(require.main===module)createServer().listen(8767,'127.0.0.1',()=>console.log('Options research server http://127.0.0.1:8767'));
-module.exports={createServer};
+module.exports={createServer,persistentSessions};
