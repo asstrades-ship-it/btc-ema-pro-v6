@@ -20,3 +20,5 @@ CREATE INDEX IF NOT EXISTS market_history_bucket ON market_history(bucket);
 CREATE TABLE IF NOT EXISTS movement_alerts(id TEXT PRIMARY KEY,session_id TEXT NOT NULL REFERENCES paper_sessions(id),payload TEXT NOT NULL CHECK(json_valid(payload)),created_at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS movement_alerts_time ON movement_alerts(created_at);
 CREATE INDEX IF NOT EXISTS movement_alerts_session ON movement_alerts(session_id,created_at);
+
+CREATE TABLE IF NOT EXISTS push_device(id INTEGER PRIMARY KEY CHECK(id=1),endpoint TEXT NOT NULL);
