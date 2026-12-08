@@ -14,10 +14,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: find options-cloud -name '*.mjs' -exec node --check {} \;
+      - run: for f in $(find options-cloud -name '*.mjs'); do node --check "$f" || exit 1; done
       - run: |
           for f in options-cloud/public/options/*.js; do
             node --input-type=module --check < "$f" || exit 1
           done
           node --check options-cloud/public/options-sw.js
       - run: node options-cloud/smoke-test.mjs
+
+      - run: node options-cloud/paper-integration-test.mjs
