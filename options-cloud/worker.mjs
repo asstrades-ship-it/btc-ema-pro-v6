@@ -1,3 +1,4 @@
+import {pushAPI} from './push-storage.mjs';
 import {preview} from './paper-adjustment-preview.mjs';
 import {candidates} from './auto-hedge.mjs';
 import {scan} from './scanner.mjs';
@@ -19,6 +20,7 @@ async function authorized(request,env){
 export default {async scheduled(event,env,ctx){ctx.waitUntil(scan(env));},async fetch(request,env){
  const url=new URL(request.url);
  if(!await authorized(request,env))return json({status:'UNAUTHORIZED'},401);
+ if(url.pathname==='/api/push')return pushAPI(request,env);
  if(url.pathname==='/api/strategies'&&['POST','DELETE'].includes(request.method)){
  try{
  if(request.headers.get('Origin')&&request.headers.get('Origin')!==url.origin)return json({status:'FORBIDDEN'},403);
