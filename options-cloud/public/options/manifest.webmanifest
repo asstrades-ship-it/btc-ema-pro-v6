@@ -1,0 +1,10 @@
+{
+  "id": "/options/",
+  "name": "Sri Matsya V6 Options",
+  "short_name": "V6 Options",
+  "start_url": "/options/",
+  "scope": "/options/",
+  "display": "standalone",
+  "background_color": "#101827",
+  "theme_color": "#101827"
+}
