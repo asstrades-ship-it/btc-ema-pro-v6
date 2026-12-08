@@ -1,3 +1,4 @@
+import {format,drain} from './notification.mjs';
 import {loadMarket} from './market-feed.mjs';
 import {mark,snapshot} from './paper-capital.mjs';
 import {monitor} from './paper-movement.mjs';
@@ -23,7 +24,13 @@ export async function scan(env){
  const movement=monitor(p,{spot:m.futures.mark,quoteTime:m.futures.time,marks:quotes,now});
  if(movement.status==='READY')p.paperMovement=movement.state;
  p.advice=advise(p,{time:now,net:snapshot(p).net,riskVerified:false},p.riskLimits??{},now);
- await env.DB.prepare('UPDATE paper_sessions SET payload=?,status=?,revision=revision+1,updated_at=? WHERE id=? AND revision=?').bind(JSON.stringify(p),p.status,Date.now(),row.id,row.revision).run();
+ const statements=[env.DB.prepare('UPDATE paper_sessions SET payload=?,status=?,revision=revision+1,updated_at=? WHERE id=? AND revision=?').bind(JSON.stringify(p),p.status,Date.now(),row.id,row.revision)];
+ if(env.OPTIONS_TELEGRAM_ENABLED==='true')for(const event of movement.events.slice(0,20)){
+ const id=[row.id,event.key,event.threshold,event.time,'telegram'].join(':');
+ statements.push(env.DB.prepare("INSERT OR IGNORE INTO notification_outbox(id,session_id,channel,payload,created_at) SELECT ?,?,'telegram',?,? WHERE EXISTS(SELECT 1 FROM paper_sessions WHERE id=? AND revision=? AND payload=?)").bind(id,row.id,JSON.stringify({message:format(row.id,event)}),Date.now(),row.id,row.revision+1,JSON.stringify(p)));
+ }
+ await env.DB.batch(statements);
  }catch(e){console.warn('Paper scan WAIT_DATA',row.id);}
  }
+ await drain(env);
 }
