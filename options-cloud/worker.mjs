@@ -1,7 +1,8 @@
+import {apply} from './paper-adjustment.mjs';
 import {prepare} from './builder-integration.mjs';
 import {risk} from './risk-preview.mjs';
 import {netPayoff} from './net-payoff.mjs';
-import {start,snapshot,pause,resume} from './paper-capital.mjs';
+import {start,snapshot,pause,resume,mark} from './paper-capital.mjs';
 import {loadMarket} from './market-feed.mjs';
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 async function authorized(request,env){
@@ -62,12 +63,34 @@ export default {async fetch(request,env){
  await env.DB.prepare('INSERT INTO paper_sessions(id,strategy_id,status,payload,revision,updated_at) VALUES(?,?,?,?,0,?)').bind(id,d.strategyId,session.status,JSON.stringify(session),Date.now()).run();
  return json({status:'STARTED',id,session:snapshot(session),autoOrders:false});
  }
- if(!['pause','resume'].includes(d.action)||typeof d.id!=='string'||!Number.isSafeInteger(d.revision))throw Error('Invalid paper action');
+ if(!['pause','resume','adjust','partialExit','fullExit','mark'].includes(d.action)||typeof d.id!=='string'||!Number.isSafeInteger(d.revision))throw Error('Invalid paper action');
  const row=await env.DB.prepare('SELECT payload,revision FROM paper_sessions WHERE id=?').bind(d.id).first();
  if(!row||row.revision!==d.revision)return json({status:'CONFLICT'},409);
- const session=JSON.parse(row.payload);(d.action==='pause'?pause:resume)(session);
+ let session=JSON.parse(row.payload);
+ if(['pause','resume'].includes(d.action))(d.action==='pause'?pause:resume)(session);
+ else if(d.action==='mark'){
+ const asset=session.legs[0]?.symbol.match(/BTC|ETH|XAUT/)?.[0];
+ const m=await loadMarket(asset),now=Date.now()/1000;
+ if(!m.futures||now-m.futures.time>30)throw Error('Fresh futures quote required');
+ const marks={};for(const l of session.legs){if(l.type==='perpetual')continue;if(l.expiry<=now)throw Error('Official settlement required');const q=m.quotes.find(q=>q.symbol===l.symbol);if(!q||now-q.time>30)throw Error('Fresh option quote required');marks[l.id]=q.mark;}
+ session=mark(session,{time:now,spot:m.futures.mark,futuresMark:m.futures.mark,marks,costs:Math.max(0,(session.valuation?.costs??session.entryCosts)-session.entryCosts)},{usedMargin:session.usedMargin});
+ }else{
+ if(d.confirm!==true||typeof d.requestId!=='string'||!/^[a-zA-Z0-9-]{1,80}$/.test(d.requestId))throw Error('Explicit confirmation required');
+ let selections=d.selections;
+ if(d.action!=='adjust'){
+ const positions=session.legs;
+ if(new Set(positions.map(l=>l.symbol)).size!==positions.length)throw Error('Net duplicate positions first');
+ const selected=d.action==='fullExit'?positions:positions.filter(l=>l.symbol===d.symbol);
+ if(!selected.length)throw Error('Position not found');
+ selections=selected.map(l=>({symbol:l.symbol,side:l.side==='buy'?'sell':'buy',lots:d.action==='fullExit'?l.lots:d.lots,mode:'AUTO'}));
+ if(selections.some((s,i)=>!Number.isSafeInteger(s.lots)||s.lots<=0||s.lots>selected[i].lots))throw Error('Invalid exit lots');
+ }
+ const p=await build({selections});if(p.status!=='PREVIEW_READY')return json(p,409);
+ if(d.action!=='adjust'&&p.legs.some(l=>!session.legs.some(x=>x.symbol===l.symbol&&x.side!==l.side&&x.quantity>=l.quantity)))throw Error('Exit exceeds position');
+ session=apply(session,p.legs,{time:Date.now()/1000,fees:d.fees,requestId:d.requestId});
+ }
  const result=await env.DB.prepare('UPDATE paper_sessions SET payload=?,status=?,revision=revision+1,updated_at=? WHERE id=? AND revision=?').bind(JSON.stringify(session),session.status,Date.now(),d.id,d.revision).run();
- return result.meta.changes?json({status:session.status,revision:d.revision+1,autoOrders:false}):json({status:'CONFLICT'},409);
+ return result.meta.changes?json({status:session.status,revision:d.revision+1,session:snapshot(session),autoOrders:false}):json({status:'CONFLICT'},409);
  }catch(e){return json({status:'WAIT_DATA',reason:String(e.message).slice(0,200),autoOrders:false},400);}
  }
  if(request.method!=='GET')return json({status:'METHOD_NOT_ALLOWED'},405);
