@@ -111,6 +111,13 @@ export default {async scheduled(event,env,ctx){ctx.waitUntil(scan(env));},async 
  }
  return json(market);
  }
+ if(url.pathname==='/api/movements'){
+ const id=url.searchParams.get('sessionId');
+ if(id&&!/^[a-zA-Z0-9-]{1,80}$/.test(id))return json({status:'INVALID_QUERY'},400);
+ const q=id?env.DB.prepare('SELECT * FROM movement_alerts WHERE session_id=? ORDER BY created_at DESC,id DESC LIMIT 100').bind(id):env.DB.prepare('SELECT * FROM movement_alerts ORDER BY created_at DESC,id DESC LIMIT 100');
+ const rows=await q.all();
+ return json({alerts:rows.results.map(x=>({...x,payload:JSON.parse(x.payload)})),researchOnly:true,autoOrders:false});
+ }
  if(url.pathname==='/api/alerts'){
  const sessionId=url.searchParams.get('sessionId');
  const limit=Math.min(100,Math.max(1,Number(url.searchParams.get('limit'))||50));
