@@ -111,6 +111,14 @@ export default {async scheduled(event,env,ctx){ctx.waitUntil(scan(env));},async 
  }
  return json(market);
  }
+ if(url.pathname==='/api/alerts'){
+ const sessionId=url.searchParams.get('sessionId');
+ const limit=Math.min(100,Math.max(1,Number(url.searchParams.get('limit'))||50));
+ if(!Number.isInteger(limit)||sessionId&&!/^[a-zA-Z0-9-]{1,80}$/.test(sessionId))return json({status:'INVALID_QUERY'},400);
+ const query=sessionId?env.DB.prepare('SELECT id,session_id,channel,payload,status,attempts,created_at FROM notification_outbox WHERE session_id=? ORDER BY created_at DESC,id DESC LIMIT ?').bind(sessionId,limit):env.DB.prepare('SELECT id,session_id,channel,payload,status,attempts,created_at FROM notification_outbox ORDER BY created_at DESC,id DESC LIMIT ?').bind(limit);
+ const rows=await query.all();
+ return json({alerts:rows.results.map(x=>({...x,payload:JSON.parse(x.payload)})),researchOnly:true,autoOrders:false});
+ }
  if(url.pathname==='/health'){
  await env.DB.prepare('SELECT 1 AS ok').first();
  return json({status:'READY',database:'CONNECTED',researchOnly:true,autoOrders:false});
