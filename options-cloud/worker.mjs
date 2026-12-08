@@ -1,3 +1,4 @@
+import {scan} from './scanner.mjs';
 import {apply} from './paper-adjustment.mjs';
 import {prepare} from './builder-integration.mjs';
 import {risk} from './risk-preview.mjs';
@@ -13,7 +14,7 @@ async function authorized(request,env){
  const [a,b]=await Promise.all([hash(h.slice(7)),hash(env.OPTIONS_ACCESS_TOKEN)]);
  let diff=0;for(let i=0;i<a.length;i++)diff|=a[i]^b[i];return diff===0;
 }
-export default {async fetch(request,env){
+export default {async scheduled(event,env,ctx){ctx.waitUntil(scan(env));},async fetch(request,env){
  const url=new URL(request.url);
  if(!await authorized(request,env))return json({status:'UNAUTHORIZED'},401);
  if(url.pathname==='/api/strategies'&&['POST','DELETE'].includes(request.method)){
