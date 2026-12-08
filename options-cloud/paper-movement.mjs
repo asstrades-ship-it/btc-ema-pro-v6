@@ -7,7 +7,7 @@ function monitor(p,{spot,quoteTime,marks,now}){
  if(!(reference>0)||!valid(price,time))return;
  const old=state.series[key];if(old&&time<=old.time)return;
  const percent=100*(price/reference-1),previous=old?.reference===reference?old.percent:0;
- for(const threshold of [2,3,4,5])for(const sign of [1,-1])if(sign*percent>=threshold-1e-9&&sign*previous<threshold-1e-9)events.push({key,threshold:sign*threshold,percent,time,action:'REVIEW',autoOrders:false});
+ for(const threshold of [1,2,3,4,5])for(const sign of [1,-1])if(sign*percent>=threshold-1e-9&&sign*previous<threshold-1e-9)events.push({key,threshold:sign*threshold,percent,time,action:'REVIEW',autoOrders:false});
  state.series[key]={reference,percent,time};
  }
  check('MARKET',spot,state.referenceSpot,quoteTime);
