@@ -1,3 +1,5 @@
+import {preview} from './paper-adjustment-preview.mjs';
+import {candidates} from './auto-hedge.mjs';
 import {scan} from './scanner.mjs';
 import {apply} from './paper-adjustment.mjs';
 import {prepare} from './builder-integration.mjs';
@@ -64,11 +66,23 @@ export default {async scheduled(event,env,ctx){ctx.waitUntil(scan(env));},async 
  await env.DB.prepare('INSERT INTO paper_sessions(id,strategy_id,status,payload,revision,updated_at) VALUES(?,?,?,?,0,?)').bind(id,d.strategyId,session.status,JSON.stringify(session),Date.now()).run();
  return json({status:'STARTED',id,session:snapshot(session),autoOrders:false});
  }
- if(!['pause','resume','adjust','partialExit','fullExit','mark'].includes(d.action)||typeof d.id!=='string'||!Number.isSafeInteger(d.revision))throw Error('Invalid paper action');
+ if(!['pause','resume','adjust','partialExit','fullExit','mark','riskLimits','adjustPreview','hedgeCandidates'].includes(d.action)||typeof d.id!=='string'||!Number.isSafeInteger(d.revision))throw Error('Invalid paper action');
  const row=await env.DB.prepare('SELECT payload,revision FROM paper_sessions WHERE id=?').bind(d.id).first();
  if(!row||row.revision!==d.revision)return json({status:'CONFLICT'},409);
  let session=JSON.parse(row.payload);
- if(['pause','resume'].includes(d.action))(d.action==='pause'?pause:resume)(session);
+ if(d.action==='adjustPreview'){
+ const p=await build(d);if(p.status!=='PREVIEW_READY')return json(p,409);
+ return json({...preview(session,p.legs,{time:Date.now()/1000,fees:d.fees,requestId:crypto.randomUUID()}),revision:row.revision});
+ }
+ if(d.action==='hedgeCandidates'){
+ const asset=session.legs[0]?.symbol.match(/BTC|ETH|XAUT/)?.[0];
+ return json(candidates(session,await loadMarket(asset),{expiryCode:d.expiryCode,lots:d.lots,now:Date.now()/1000}));
+ }
+ if(d.action==='riskLimits'){
+ const {maxLossPercent,reviewLossPercent,maxMarginPercent}=d;
+ if(![maxLossPercent,reviewLossPercent,maxMarginPercent].every(Number.isFinite)||reviewLossPercent<=0||maxLossPercent<=reviewLossPercent||maxLossPercent>100||maxMarginPercent<=0||maxMarginPercent>100)throw Error('Invalid risk limits');
+ session.riskLimits={maxLossPercent,reviewLossPercent,maxMarginPercent};
+ }else if(['pause','resume'].includes(d.action))(d.action==='pause'?pause:resume)(session);
  else if(d.action==='mark'){
  const asset=session.legs[0]?.symbol.match(/BTC|ETH|XAUT/)?.[0];
  const m=await loadMarket(asset),now=Date.now()/1000;
