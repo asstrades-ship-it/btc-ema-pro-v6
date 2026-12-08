@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {start,mark,snapshot,pause,resume} from './paper-capital.mjs';
+import {apply} from './paper-adjustment.mjs';
+const leg={id:'leg-0',symbol:'BTCUSD',type:'perpetual',side:'buy',lots:2,quantity:2,contractSize:1,entryPrice:100};
+let p=start({id:'test',capital:1000,status:'SAVED_PREVIEW',researchOnly:true,autoOrders:false,legs:[leg]},{time:100,entryCosts:2,usedMargin:100});
+p=mark(p,{time:101,spot:110,futuresMark:110,costs:0},{usedMargin:100});
+assert.equal(snapshot(p).net,18);
+pause(p);assert.throws(()=>mark(p,{time:102,spot:110,futuresMark:110,costs:0}));resume(p);
+p=apply(p,[{...leg,entryPrice:120}],{time:103,fees:1,requestId:'add'});
+assert.equal(p.legs[0].entryPrice,110);assert.equal(p.legs[0].quantity,4);assert.equal(p.originalLegs[0].entryPrice,100);
+p=apply(p,[{...leg,side:'sell',lots:1,quantity:1,entryPrice:130}],{time:104,fees:1,requestId:'partial'});
+assert.equal(p.legs[0].quantity,3);assert.equal(snapshot(p).realizedGross,20);
+p=mark(p,{time:105,spot:120,futuresMark:120,costs:0});
+assert.equal(snapshot(p).net,46);
+assert.throws(()=>mark(p,{time:104,spot:120,futuresMark:120,costs:0}));
+p=apply(p,[{...leg,side:'sell',lots:3,quantity:3,entryPrice:120}],{time:106,fees:1,requestId:'exit'});
+assert.equal(p.status,'CLOSED');assert.equal(snapshot(p).net,45);assert.equal(p.autoOrders,false);
+console.log('Paper lifecycle tests passed');
