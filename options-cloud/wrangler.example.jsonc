@@ -1,9 +1,31 @@
 {
- "name": "sri-matsya-v6-options",
- "main": "worker.mjs",
- "compatibility_date": "2026-12-08",
- "workers_dev": false,
- "triggers": {"crons":["* * * * *"]},
- "vars": {"OPTIONS_SCANNER_ENABLED":"false"},
- "d1_databases": [{"binding":"DB","database_name":"sri-matsya-v6-options-db","database_id":"REPLACE_WITH_NEW_DATABASE_ID"}]
+  "name": "sri-matsya-v6-options",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-08",
+  "workers_dev": false,
+  "triggers": {
+    "crons": [
+      "* * * * *"
+    ]
+  },
+  "vars": {
+    "OPTIONS_SCANNER_ENABLED": "false",
+    "OPTIONS_PUSH_ENABLED": "false",
+    "OPTIONS_TELEGRAM_ENABLED": "false"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "sri-matsya-v6-options-db",
+      "database_id": "REPLACE_WITH_NEW_DATABASE_ID"
+    }
+  ],
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*",
+      "/health"
+    ]
+  }
 }
