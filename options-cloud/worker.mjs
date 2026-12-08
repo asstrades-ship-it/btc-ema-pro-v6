@@ -1,3 +1,7 @@
+import {prepare} from './builder-integration.mjs';
+import {risk} from './risk-preview.mjs';
+import {netPayoff} from './net-payoff.mjs';
+import {start,snapshot,pause,resume} from './paper-capital.mjs';
 import {loadMarket} from './market-feed.mjs';
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 async function authorized(request,env){
@@ -32,6 +36,39 @@ export default {async fetch(request,env){
  await env.DB.prepare('INSERT INTO strategies(id,name,payload,updated_at) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,payload=excluded.payload,updated_at=excluded.updated_at').bind(id,name,payload,now).run();
  return json({status:'SAVED_DRAFT',id,researchOnly:true,autoOrders:false});
  }catch(e){return json({status:String(e.message).includes('Maximum 50 strategies')?'LIMIT_REACHED':'SAVE_FAILED',autoOrders:false},400);}
+ }
+ if(request.method==='POST'&&['/api/preview','/api/paper'].includes(url.pathname)){
+ try{
+ if(request.headers.get('Origin')&&request.headers.get('Origin')!==url.origin)return json({status:'FORBIDDEN'},403);
+ const reader=request.body?.getReader();if(!reader)return json({status:'INVALID_BODY'},400);
+ let size=0;const chunks=[];while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>65536){await reader.cancel();return json({status:'TOO_LARGE'},413);}chunks.push(value);}
+ const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}
+ const d=JSON.parse(new TextDecoder().decode(bytes));
+ const build=async input=>{if(!Array.isArray(input.selections)||input.selections.length<1||input.selections.length>10)throw Error('Select 1–10 legs');return prepare({name:input.name??'CUSTOM',selections:input.selections});};
+ if(url.pathname==='/api/preview'){
+ const p=await build(d);if(p.status!=='PREVIEW_READY')return json(p);
+ const gross=risk(p.legs);let net=null;
+ const asset=p.legs[0].symbol.match(/BTC|ETH|XAUT/)[0];
+ const m=await loadMarket(asset);if(m.futures)try{net=netPayoff(p.legs,{entrySpot:m.futures.mark});}catch{}
+ return json({...p,gross,net});
+ }
+ if(d.action==='start'){
+ if(d.confirm!==true||typeof d.strategyId!=='string')throw Error('Explicit paper confirmation required');
+ const row=await env.DB.prepare('SELECT payload FROM strategies WHERE id=?').bind(d.strategyId).first();
+ if(!row)throw Error('Strategy not found');
+ const p=await build(JSON.parse(row.payload));if(p.status!=='PREVIEW_READY')return json(p,409);
+ const id=crypto.randomUUID(),time=Date.now()/1000;
+ const session=start({...p,id,capital:d.capital,status:'SAVED_PREVIEW'},{time,entryCosts:d.entryCosts,usedMargin:d.usedMargin??null});
+ await env.DB.prepare('INSERT INTO paper_sessions(id,strategy_id,status,payload,revision,updated_at) VALUES(?,?,?,?,0,?)').bind(id,d.strategyId,session.status,JSON.stringify(session),Date.now()).run();
+ return json({status:'STARTED',id,session:snapshot(session),autoOrders:false});
+ }
+ if(!['pause','resume'].includes(d.action)||typeof d.id!=='string'||!Number.isSafeInteger(d.revision))throw Error('Invalid paper action');
+ const row=await env.DB.prepare('SELECT payload,revision FROM paper_sessions WHERE id=?').bind(d.id).first();
+ if(!row||row.revision!==d.revision)return json({status:'CONFLICT'},409);
+ const session=JSON.parse(row.payload);(d.action==='pause'?pause:resume)(session);
+ const result=await env.DB.prepare('UPDATE paper_sessions SET payload=?,status=?,revision=revision+1,updated_at=? WHERE id=? AND revision=?').bind(JSON.stringify(session),session.status,Date.now(),d.id,d.revision).run();
+ return result.meta.changes?json({status:session.status,revision:d.revision+1,autoOrders:false}):json({status:'CONFLICT'},409);
+ }catch(e){return json({status:'WAIT_DATA',reason:String(e.message).slice(0,200),autoOrders:false},400);}
  }
  if(request.method!=='GET')return json({status:'METHOD_NOT_ALLOWED'},405);
  try{
